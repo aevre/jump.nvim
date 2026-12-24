@@ -2,6 +2,6 @@
   "runtime.version": "LuaJIT",
   "runtime.path": ["lua/?.lua", "lua/?/init.lua"],
   "diagnostics.globals": ["vim"],
-  "workspace.library": ["${3rd}/luv/library", "/opt/nvim/runtime/lua"],
+  "workspace.library": ["${3rd}/luv/library", "/path/to/neovim/runtime/lua"],
   "hint.enable": true
 }
