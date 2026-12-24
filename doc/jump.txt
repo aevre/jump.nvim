@@ -1,9 +1,32 @@
-*jump.nvim*                  Search, word and line jumps for Nvim 0.13+
+*jump.nvim*                    Jump labels and pinyin search for Neovim
 
 中文帮助：|jump.nvim-zh|
 
+==============================================================================
+Table of contents                                                   *jump-toc*
+
+    Features and requirements                             |jump-features|
+    Installation                                          |jump-install|
+    Usage                                                 |jump-usage|
+    Input schemes and examples                            |jump-input|
+    Configuration                                         |jump-config|
+    Jump behavior                                         |jump-motion|
+    Lua API                                               |jump-api|
+    Char and Tree-sitter                                  |jump-char|
+    Highlights                                            |jump-highlights|
+
+==============================================================================
+Features and requirements                                       *jump-features*
+
+jump.nvim provides labeled Search, Word, and Line jumps, literal character
+motions, and Tree-sitter node selection. Search and filters accept literal
+text, full pinyin, and Xiaohe double pinyin.
+
+Requires Neovim 0.13 or later. Tree-sitter selection needs a parser for the
+current buffer. Flash and Hop are not required.
+
 ===============================================================================
-1. Usage                                                       *jump-usage*
+Installation                                                    *jump-install*
 
 Add the complete plugin directory (including data/) to 'runtimepath' or load
 it through a plugin manager. No default mappings are installed. >lua
@@ -13,8 +36,14 @@ it through a plugin manager. No default mappings are installed. >lua
     vim.keymap.set('n', '<leader>jw', function() jump.word() end)
     vim.keymap.set('n', '<leader>jl', function() jump.line() end)
 <
-:JumpSearch                                                   *:JumpSearch*
+==============================================================================
+Usage                                                             *jump-usage*
+
+:JumpSearch                                                       *:JumpSearch*
     Type a query and then a displayed single-key label. No Enter is needed.
+    If an added character leaves no matches, cancel by default. Set
+    on_no_match to 'jump' to jump to the previous query's first ranked
+    match instead. A first-key or prefilled miss does not jump.
     Keys that continue the query are not used as labels. <CR> optionally
     jumps to the first ranked result.
 
@@ -30,7 +59,7 @@ it through a plugin manager. No default mappings are installed. >lua
 case press <CR> to accept the filter and choose a label.
 
 ===============================================================================
-2. Input schemes                                               *jump-input*
+Input schemes and examples                                        *jump-input*
 
 Use input.default in setup(), a mode table, or a single call:
     english        Case-insensitive literal matching by default.
@@ -65,10 +94,10 @@ register_input(name, provider)
     optional query(text) normalizes the query. Literal matching still works.
 
 ===============================================================================
-3. Configuration                                               *jump-config*
+Configuration                                                    *jump-config*
 
 Precedence: defaults, top-level setup(), mode-specific setup() (search, word,
-line), per-call options. Common options:
+line, char, treesitter), per-call options. Common options:
     scope           'windows' for Search by default (normal splits in the
                     current tab), 'window' for Word and Line.
     exclude         Multi-window only: exact filetypes or functions taking
@@ -77,6 +106,8 @@ line), per-call options. Common options:
     direction       'both', 'forward', or 'backward' relative to the cursor.
     range           Inclusive 1-based row pair, intersected with visible rows.
     labels          Unique ASCII letters or digits, in preferred order.
+    on_no_match     Search only: 'cancel' (default) or 'jump' on a failed
+                    query extension.
     label_style     Search only: 'overlay' (default) or 'inline'. Inline
                     inserts labels after matches, shifting displayed text
                     instead of covering it.
@@ -97,11 +128,10 @@ Word: filter and word_position ('start' or 'end').
 Line: filter, include_empty, include_current, and position ('first',
 'nonblank', 'middle', or a 1-based character column).
 
-Search labels use JumpSearchLabel (bold navy on a soft blue background).
-Override that group or set search.highlights.label to another group.
+See |jump-highlights| for default groups.
 
 ===============================================================================
-4. Jump behavior                                             *jump-motion*
+Jump behavior                                                    *jump-motion*
 
     jumplist    Save the origin; default true.
     pos         Search: 'start' (default), 'end', or 'range' (Visual).
@@ -117,7 +147,7 @@ one character right for a backward Search end jump. Native search cannot
 replay pinyin or double-pinyin matching. Operator-pending is not supported.
 
 ===============================================================================
-5. Lua API                                                       *jump-api*
+Lua API                                                             *jump-api*
 
     setup(opts?)              Set global and mode options.
     search(opts?)             Start Search.
@@ -127,12 +157,14 @@ replay pinyin or double-pinyin matching. Operator-pending is not supported.
     cancel()                  Stop the active session, if any.
     char({ kind = key })      Char motion or repeat. See |jump-char|.
     treesitter()              Select a syntax node or expand the selection.
+    treesitter_pick(opts?)    Pick a named node or ancestor by label.
 
 Jump calls return the selected target (0-based row and byte column), or nil
 when no jump occurs. A busy session also returns a reason as the second value.
 Invalid configurations raise errors. See |jump-input| for registration APIs.
 
-Optional mappings                                                *jump-char*
+==============================================================================
+Char and Tree-sitter                                                *jump-char*
 
 Neither Char nor Tree-sitter installs mappings. Map in Normal and Visual
 modes only, for example: >lua
@@ -140,7 +172,7 @@ modes only, for example: >lua
     for _, key in ipairs({ 'f', 'F', 't', 'T', ';', ',' }) do
       vim.keymap.set({ 'n', 'x' }, key, function() jump.char({ kind = key }) end)
     end
-    vim.keymap.set({ 'n', 'x' }, 'S', jump.treesitter)
+    vim.keymap.set({ 'n', 'x' }, 'S', jump.treesitter_pick)
 <
 Char reads a case-sensitive literal character. Pick a label or press <CR> for
 the nearest candidate. A count selects the Nth without labels. Char uses
@@ -148,9 +180,27 @@ visible, unfolded lines in the current window; set char.multi_line = false
 in setup() to limit it to the current line. ; and , repeat the last successful
 Char lookup in the original and opposite direction respectively.
 
-Tree-sitter uses |vim.treesitter.select()| and needs a parser for the buffer.
-Without a parser it returns false and a reason. Neither API is an
-operator-pending motion; native operators and dot repeat remain unchanged.
+Tree-sitter needs a parser for the buffer. treesitter_pick() immediately
+selects the innermost named node and shows inline labels at node boundaries.
+Press ; to expand, , to shrink (both wrap), a label to select directly, or
+<CR> to confirm. <Esc> restores the original position or Visual selection.
+treesitter() uses |vim.treesitter.select()|
+for direct selection or expansion without labels. Without a parser both APIs
+return false and a reason. Char and Tree-sitter are not operator-pending
+motions; native operators and dot repeat remain unchanged.
+
+==============================================================================
+Highlights                                                   *jump-highlights*
+
+    highlights.match       Search
+    highlights.label       IncSearch; JumpSearchLabel for Search
+    highlights.preview     Visual; IncSearch for Search
+    highlights.backdrop    JumpBackdrop; enabled for Search and Word
+
+JumpSearchLabel uses bold dark text on a pink background. JumpBackdrop blends
+Comment 25% toward the background. Customize the groups with
+|nvim_set_hl()| or change the group names in setup(). Tree-sitter ranges use
+Neovim's Visual selection.
 
 If a manually installed help tag is missing, run :helptags ALL.
 

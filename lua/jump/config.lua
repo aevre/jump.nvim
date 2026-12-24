@@ -44,8 +44,10 @@ local defaults = {
     scope = "window",
     multi_line = true,
   },
+  treesitter = {},
   search = {
     label_style = "overlay",
+    on_no_match = "cancel",
     scope = "windows",
     backdrop = true,
     highlights = {
@@ -81,7 +83,7 @@ local function integer(value, min, max)
     and value % 1 == 0
 end
 
----@param mode Jump.Mode|'char'
+---@param mode Jump.Mode|'char'|'treesitter'
 ---@param opts? Jump.Options
 ---@return Jump.ResolvedConfig
 function M.get(mode, opts)
@@ -90,6 +92,7 @@ function M.get(mode, opts)
 
   base.search, base.word, base.line, base.char = nil, nil, nil, nil
   global.search, global.word, global.line, global.char = nil, nil, nil, nil
+  base.treesitter, global.treesitter = nil, nil
 
   ---@type Jump.ResolvedConfig
   local config = vim.tbl_deep_extend(
@@ -109,6 +112,14 @@ function M.get(mode, opts)
     and config.label_style ~= "inline"
   then
     error("invalid label_style", 2)
+  end
+
+  if
+    mode == "search"
+    and config.on_no_match ~= "cancel"
+    and config.on_no_match ~= "jump"
+  then
+    error("invalid on_no_match", 2)
   end
 
   if

@@ -1,9 +1,31 @@
-*jump.nvim-zh*             Neovim 0.13+ 搜索、单词和行跳转
+*jump.nvim-zh*                       Neovim 标签跳转与拼音搜索
 
 English help: |jump.nvim|
 
+==============================================================================
+目录                                                              *jump-zh-toc*
+
+    功能与环境要求                                      |jump-zh-features|
+    安装                                                |jump-zh-install|
+    使用方法                                            |jump-zh-usage|
+    输入方案与示例                                      |jump-zh-input|
+    配置                                                |jump-zh-config|
+    跳转行为                                            |jump-zh-motion|
+    Lua API                                             |jump-zh-api|
+    Char 和 Tree-sitter                                 |jump-zh-char|
+    高亮                                                |jump-zh-highlights|
+
+==============================================================================
+功能与环境要求                                               *jump-zh-features*
+
+jump.nvim 提供 Search、Word、Line 标签跳转、字面字符查找，以及 Tree-sitter
+节点选择。搜索和筛选支持字面输入、中文全拼和小鹤双拼。
+
+需要 Neovim 0.13 或更高版本。Tree-sitter 选择需要当前缓冲区已有解析器。
+不依赖 Flash 或 Hop。
+
 ===============================================================================
-1. 使用方法                                                   *jump-zh-usage*
+安装                                                          *jump-zh-install*
 
 将完整目录（包含 data/）加入 'runtimepath'，或用插件管理器加载。
 插件不会设置默认映射。 >lua
@@ -13,8 +35,13 @@ English help: |jump.nvim|
     vim.keymap.set('n', '<leader>jw', function() jump.word() end)
     vim.keymap.set('n', '<leader>jl', function() jump.line() end)
 <
+==============================================================================
+使用方法                                                        *jump-zh-usage*
+
 |:JumpSearch|：输入查询后直接按显示的单键标签，不必回车。能延续查询的键
-不会作为标签。也可按 <CR> 直接跳到首选候选。
+不会作为标签。也可按 <CR> 直接跳到首选候选。追加字符后无匹配时，
+默认直接退出；设 on_no_match='jump' 可跳到上一段有效查询的首选候选。
+首键或预填查询就无匹配时始终直接退出。
 
 |:JumpWord|：直接按标签。目标是连续 ASCII 单词或汉字段，不做词典分词。
 
@@ -25,7 +52,7 @@ English help: |jump.nvim|
 筛选时用 <CR> 确认查询，再输入标签。
 
 ===============================================================================
-2. 输入方案                                                   *jump-zh-input*
+输入方案与示例                                                  *jump-zh-input*
 
 通过 input.default 选择，可写在 setup()、模式配置或单次调用中。
     english        字面匹配，默认不区分大小写。
@@ -52,10 +79,10 @@ English help: |jump.nvim|
 codes(char, codepoint) 返回非空编码的列表，可选 query(text) 处理查询。
 
 ===============================================================================
-3. 配置与接口                                                 *jump-zh-config*
+配置                                                           *jump-zh-config*
 
-优先级从低到高：默认值、setup() 顶层、模式配置（search、word、line）、
-单次调用选项。
+优先级从低到高：默认值、setup() 顶层、模式配置（search、word、line、
+char、treesitter）、单次调用选项。
 
     scope           Search 默认 'windows'（当前标签页的普通分屏）；
                     Word 和 Line 默认 'window'（当前窗口）。
@@ -65,6 +92,8 @@ codes(char, codepoint) 返回非空编码的列表，可选 query(text) 处理�
     direction       'both'、'forward' 或 'backward'；相对于光标。
     range           1 起始、含两端的行范围，与可见行取交集。
     labels          不重复的 ASCII 字母或数字，按输入优先级排列。
+    on_no_match     仅 Search：追加字符后无匹配时直接退出（'cancel'，默认）
+                    或跳转（'jump'）。
     label_style     仅 Search：'overlay'（默认）或 'inline'。
                     inline 在匹配末尾插入标签，后续文字右移而不被遮住。
     max_targets     候选数量上限，默认 300。
@@ -84,16 +113,10 @@ Word 可配 filter 和 word_position（'start' 或 'end'）。Line 可配 filter
 include_empty、include_current 和 position（'first'、'nonblank'、
 'middle'，或从 1 开始的字符列）。
 
-Search 标签默认用 JumpSearchLabel（浅蓝底、加粗深蓝字），可修改该高亮组，
-也可用 search.highlights.label 指向自定义组。
-
-入口：setup(opts?)、search(opts?)、word(opts?)、line(opts?)、
-jump({ mode = ..., ... })、cancel()。跳转成功返回目标（行和字节列均从 0
-开始）；未跳转返回 nil。忙时第二返回值说明原因，非法配置抛出错误。
-详见 |jump-api|。手动安装后若找不到标签，执行 :helptags ALL。
+默认高亮组见 |jump-zh-highlights|。
 
 ===============================================================================
-4. 跳转行为                                                 *jump-zh-motion*
+跳转行为                                                       *jump-zh-motion*
 
     jumplist    记录起点，默认开启。
     pos         Search：'start'（默认）、'end' 或 'range'（Visual）。
@@ -109,24 +132,59 @@ Word 和 Line 保留各自的目标列。未指定 offset 时，向后跳到 Sea
 等待模式的 motion。
 
 ===============================================================================
-5. 可选映射                                                   *jump-zh-char*
+Lua API                                                           *jump-zh-api*
+
+    setup(opts?)              设置全局和各模式的配置。
+    search(opts?)             启动 Search。
+    word(opts?)               启动 Word，可选筛选。
+    line(opts?)               启动 Line，可选筛选。
+    jump({ mode = ..., ... }) 调用 Search、Word 或 Line。
+    cancel()                  请求取消活动会话。
+    char({ kind = key })      查找字符或重复查找。见 |jump-zh-char|。
+    treesitter()              直接选择或扩大语法选区。
+    treesitter_pick(opts?)    通过标签选择节点或它的祖先。
+
+跳转成功时返回目标，行和字节列均从 0 开始；未跳转返回 nil。已有活动会话时，
+第二个返回值说明原因。非法配置抛出错误。输入方案注册见 |jump-zh-input|。
+
+==============================================================================
+Char 和 Tree-sitter                                               *jump-zh-char*
 
     char({ kind = key })  字符查找或重复；key 为 f、F、t、T、; 或 ,。
     treesitter()          选择光标处的语法节点，或扩大 Visual 选区。
+    treesitter_pick(opts?)  通过标签选择命名节点或它的祖先。
 
 插件不自动绑定键。映射示例： >lua
     local jump = require('jump')
     for _, key in ipairs({ 'f', 'F', 't', 'T', ';', ',' }) do
       vim.keymap.set({ 'n', 'x' }, key, function() jump.char({ kind = key }) end)
     end
-    vim.keymap.set({ 'n', 'x' }, 'S', jump.treesitter)
+    vim.keymap.set({ 'n', 'x' }, 'S', jump.treesitter_pick)
 <
 Char 区分大小写。按标签选目标，或按 <CR> 跳到最近处。带计数时直接跳
 第 N 个。默认查找当前窗口的可见、未折叠行；setup() 中设置
 char.multi_line = false 可限制为当前行。; 和 , 分别沿原方向和反方向
 重复上次成功的 Char 查找。
 
-Tree-sitter 选择需要当前缓冲区已有解析器；缺少解析器时返回 false 和原因。
-两个 API 都不用于操作符等待模式，原生操作符和点号重复不受影响。
+treesitter_pick() 立即选中最内层节点，在各候选范围的两端显示行内标签。
+; 扩大选区，, 缩小选区（均可循环）；按标签直接选中，<CR> 确认，<Esc>
+恢复原光标或原选区。treesitter() 不显示标签，直接选择或扩大选区。
+两者需要当前缓冲区
+已有解析器，缺少时返回 false 和原因。Char 和 Tree-sitter 都不用于操作符
+等待模式，原生操作符和点号重复不受影响。
+
+==============================================================================
+高亮                                                        *jump-zh-highlights*
+
+    highlights.match       Search
+    highlights.label       IncSearch；Search 使用 JumpSearchLabel
+    highlights.preview     Visual；Search 使用 IncSearch
+    highlights.backdrop    JumpBackdrop；Search 和 Word 默认开启
+
+JumpSearchLabel 默认使用粉色背景和深色粗体。JumpBackdrop 将 Comment 的
+前景色向背景色混合 25%。可用 |nvim_set_hl()| 定义高亮组，或在 setup() 中
+替换组名。Tree-sitter 范围使用 Neovim 的 Visual 选区。
+
+手动安装后若找不到帮助标签，执行 :helptags ALL。
 
 vim:tw=78:ts=8:noet:ft=help:norl:

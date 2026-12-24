@@ -78,6 +78,34 @@ end
 
 ---@param current Jump.Frame
 ---@param target Jump.Target
+---@param range [integer, integer, integer, integer]
+local function draw_node_labels(current, target, range, top, bottom)
+  if not target.label then
+    return
+  end
+  local sr, sc, er, ec = unpack(range)
+  if ec == 0 then
+    er = er - 1
+    ec = #(api.nvim_buf_get_lines(target.buf, er, er + 1, false)[1] or "")
+  end
+  local opts = {
+    ephemeral = true,
+    virt_text = {
+      { target.label:sub(#current.prefix + 1), current.opts.highlights.label },
+    },
+    virt_text_pos = "inline",
+    priority = priority + 2,
+  }
+  if sr >= top and sr <= bottom then
+    api.nvim_buf_set_extmark(target.buf, ns, sr, sc, opts)
+  end
+  if er >= top and er <= bottom and (sr ~= er or sc ~= ec) then
+    api.nvim_buf_set_extmark(target.buf, ns, er, ec, opts)
+  end
+end
+
+---@param current Jump.Frame
+---@param target Jump.Target
 local function draw_target(current, target)
   local groups = current.opts.highlights
   local match = target.match
@@ -104,7 +132,7 @@ local function draw_target(current, target)
   api.nvim_buf_set_extmark(target.buf, ns, target.row, col, {
     ephemeral = true,
     virt_text = { { label:sub(#current.prefix + 1), group } },
-    virt_text_pos = target.type == "search" and current.opts.label_style
+    virt_text_pos = (target.type == "search" and current.opts.label_style)
       or "overlay",
     priority = priority + 2,
   })
@@ -119,8 +147,12 @@ api.nvim_set_decoration_provider(ns, {
 
     draw_backdrop(current, win, buf, top, bottom)
     for _, target in ipairs(current.windows[win] or {}) do
-      if target.buf == buf and target.row >= top and target.row <= bottom then
-        draw_target(current, target)
+      if target.buf == buf then
+        if target.node_range then
+          draw_node_labels(current, target, target.node_range, top, bottom)
+        elseif target.row >= top and target.row <= bottom then
+          draw_target(current, target)
+        end
       end
     end
     return false

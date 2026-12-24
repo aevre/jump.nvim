@@ -56,6 +56,7 @@
 ---@field range? [integer, integer] Inclusive 1-based visible row restriction.
 ---@field labels? string Unique ASCII letters or digits, most convenient first.
 ---@field label_style? 'overlay'|'inline' Search label display style; defaults to 'overlay'.
+---@field on_no_match? 'cancel'|'jump' On a failed Search extension, cancel (default) or jump to the previous best match.
 ---@field max_targets? integer
 ---@field max_line_bytes? integer
 ---@field max_query_bytes? integer
@@ -83,6 +84,7 @@
 ---@field word? Jump.Options
 ---@field line? Jump.Options
 ---@field char? Jump.Options
+---@field treesitter? Jump.Options
 
 ---@class Jump.ResolvedConfig : Jump.Options
 ---@field jump Jump.MotionOptions
@@ -109,7 +111,8 @@
 ---@field win integer
 ---@field row integer Zero-based buffer row.
 ---@field col integer Zero-based byte column of jump.
----@field type Jump.Mode|'char'
+---@field type Jump.Mode|'char'|'treesitter'
+---@field node_range? [integer, integer, integer, integer] End-exclusive Tree-sitter range.
 ---@field match? Jump.MatchResult Highlight range relative to the complete line.
 ---@field label? string
 

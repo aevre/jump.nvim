@@ -75,6 +75,13 @@ function M.treesitter()
   return true
 end
 
+---Pick a named Tree-sitter node or one of its ancestors by label.
+---@param opts? Jump.Options
+---@return boolean, string?
+function M.treesitter_pick(opts)
+  return session.treesitter(config.get("treesitter", opts))
+end
+
 function M.cancel()
   return session.cancel()
 end

@@ -106,6 +106,10 @@ local function query_loop(mode, opts)
     or "Line filter"
 
   while true do
+    if search and query ~= "" and count == 0 then
+      return nil
+    end
+
     if query ~= "" and opts.jump.autojump and count == 1 then
       return targets[1], query
     end
@@ -155,8 +159,21 @@ local function query_loop(mode, opts)
     end
 
     if next_query then
+      local next_targets, next_views, next_count =
+        candidates(mode, opts, next_query)
+
+      if
+        search
+        and opts.on_no_match == "jump"
+        and query ~= ""
+        and #next_query > #query
+        and next_count == 0
+      then
+        return targets[1], query
+      end
+
       query = next_query
-      targets, views, count = candidates(mode, opts, query)
+      targets, views, count = next_targets, next_views, next_count
     end
   end
 end
@@ -314,6 +331,137 @@ function M.char(kind, opts)
   end
 
   return target
+end
+
+---@param targets Jump.Target[]
+---@param opts Jump.ResolvedConfig
+---@param select_target fun(target: Jump.Target): boolean
+local function choose_node(targets, opts, select_target)
+  if #targets == 0 then
+    return false
+  end
+
+  local index, prefix = 1, ""
+  local current = targets[index]
+  if not select_target(current) then
+    return false
+  end
+
+  while true do
+    ui.show(targets, prefix, "Tree-sitter  " .. prefix, opts)
+    local key = read_key()
+
+    if not key then
+      return false
+    elseif key == "<cr>" then
+      return true
+    elseif key == ";" or key == "," then
+      local step = key == ";" and 1 or -1
+      index = (index - 1 + step) % #targets + 1
+      prefix = ""
+
+      if not select_target(targets[index]) then
+        return false
+      end
+    elseif is_backspace(key) then
+      prefix = prefix:sub(1, -2)
+    else
+      local target, valid = label_match(targets, prefix .. key)
+
+      if target then
+        return select_target(target)
+      elseif valid then
+        prefix = prefix .. key
+      end
+    end
+  end
+end
+
+---@param opts Jump.ResolvedConfig
+---@return boolean, string?
+function M.treesitter(opts)
+  local mode = vim.fn.mode(true)
+
+  if mode ~= "n" and mode ~= "v" and mode ~= "V" and mode ~= "\22" then
+    return false,
+      "jump.nvim: Tree-sitter selection requires Normal or Visual mode"
+  end
+
+  if active then
+    return false, "jump.nvim: a session is already active"
+  end
+
+  local api = vim.api
+  local ts = require("jump.modes.treesitter")
+  local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
+  local tick = api.nvim_buf_get_changedtick(buf)
+  local original_view = vim.fn.winsaveview()
+  local anchor = vim.fn.getpos("v")
+  local first, last = vim.fn.getpos("'<"), vim.fn.getpos("'>")
+  local previewed = false
+
+  local function same_context()
+    return api.nvim_get_current_win() == win
+      and api.nvim_get_current_buf() == buf
+      and api.nvim_buf_get_changedtick(buf) == tick
+  end
+
+  local function select_target(target)
+    local range = target.node_range
+
+    if
+      not range
+      or not same_context()
+      or vim.fn.mode(true) ~= (previewed and "v" or mode)
+    then
+      return false
+    end
+
+    previewed = true
+    ts.select(win, buf, range)
+
+    return true
+  end
+
+  active = true
+  local ok, accepted, reason = xpcall(function()
+    local targets, err = ts.targets(win, opts.max_targets)
+
+    if not targets then
+      return false, err
+    end
+
+    label.assign(targets, opts.labels)
+
+    return choose_node(targets, opts, select_target)
+  end, debug.traceback)
+
+  active = false
+
+  if
+    previewed
+    and (not ok or not accepted)
+    and same_context()
+    and vim.fn.mode() == "v"
+  then
+    vim.cmd.normal({ args = { vim.keycode("<Esc>") }, bang = true })
+
+    if mode ~= "n" then
+      vim.fn.setpos(".", anchor)
+      vim.cmd.normal({ args = { mode }, bang = true })
+    end
+
+    vim.fn.winrestview(original_view)
+    vim.fn.setpos("'<", first)
+    vim.fn.setpos("'>", last)
+  end
+  ui.clear()
+
+  if not ok then
+    return false, tostring(accepted)
+  end
+
+  return accepted, reason
 end
 
 function M.cancel()

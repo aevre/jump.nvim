@@ -63,13 +63,53 @@ local function run(mode, keys, opts)
 end
 
 buffer({ "hello", "  中文测试" })
-check(not run("search", "ssk<Esc>"))
-check(not run("search", "helloX<Esc>"))
+check(
+  not run("search", "s", { input = { default = "english" } }),
+  "Search exits on a first-key miss"
+)
+check(
+  not run("search", "", { query = "missing" }),
+  "Search exits on a prefilled miss"
+)
 check(not run("search", "hello<C-c>"))
 check(not run("word", "<Esc>"))
 check(not run("line", "<Esc>"))
 check(vim.deep_equal(api.nvim_win_get_cursor(0), { 1, 0 }))
 check(not jump.cancel(), "cancel left an active session")
+buffer({ "origin", "hello" })
+check(
+  not run("search", "helloX"),
+  "Search cancels by default on a failed extension"
+)
+check(
+  vim.deep_equal(api.nvim_win_get_cursor(0), { 1, 0 }),
+  "cancel leaves the cursor in place"
+)
+check(
+  run("search", "helloX", { on_no_match = "jump" }).row == 1,
+  "per-call policy overrides setup"
+)
+jump.setup()
+check(
+  not pcall(config.get, "search", { on_no_match = "invalid" }),
+  "invalid no-match policy is rejected"
+)
+buffer({ "hello", "hello" })
+api.nvim_win_set_cursor(0, { 2, 0 })
+local fallback = run(
+  "search",
+  "helloX",
+  { labels = "ab", on_no_match = "jump", jump = { register = true } }
+)
+check(
+  fallback and fallback.row == 1,
+  "a failed extension jumps to the previous first-ranked match"
+)
+check(
+  vim.fn.getreg("/") == "\\c\\Vhello",
+  "fallback uses the last matching query"
+)
+buffer({ "hello", "  中文测试" })
 jump.setup({ labels = "lo" })
 check(
   run("search", "hellol").row == 0,
@@ -149,6 +189,10 @@ vim.keymap.del({ "n", "x" }, "f")
 buffer({ "local value = foo(123)" })
 vim.bo.filetype = "jump_test_missing_parser"
 check(not jump.treesitter(), "no parser must not enter Visual mode")
+check(
+  not jump.treesitter_pick(),
+  "picker must not wait for input without a parser"
+)
 check(vim.fn.mode() == "n")
 vim.bo.filetype = "lua"
 local parser_ok, parser = pcall(vim.treesitter.get_parser, 0)
@@ -164,6 +208,76 @@ if parser_ok and parser then
     "Tree-sitter should expand the Visual selection"
   )
   normal_input("<Esc>")
+
+  buffer({ "local value = foo(", '  "中文"', ")" })
+  local function pick(keys)
+    api.nvim_win_set_cursor(0, { 2, 4 })
+    api.nvim_feedkeys(vim.keycode(keys), "nt", false)
+    return jump.treesitter_pick()
+  end
+  check(
+    not pick(";;<Esc>")
+      and vim.fn.mode() == "n"
+      and vim.deep_equal(api.nvim_win_get_cursor(0), { 2, 4 }),
+    "cancel must not select a node"
+  )
+  check(pick("<CR>"), "Enter selects the innermost node")
+  local inner = vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."))
+  check(
+    vim.deep_equal(inner, { "中文" }),
+    "includes the final multibyte character"
+  )
+  normal_input("<Esc>")
+  check(pick("d"), "label selects an ancestor")
+  local ancestor = vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."))
+  check(
+    vim.deep_equal(ancestor, { "(", '  "中文"', ")" }),
+    "multiline arguments range"
+  )
+  normal_input("<Esc>")
+  check(pick(";;<CR>"), "semicolon expands the selection before confirmation")
+  check(
+    vim.deep_equal(
+      vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos(".")),
+      ancestor
+    )
+  )
+  normal_input("<Esc>")
+  check(pick(";,<CR>"), "comma shrinks the selection before confirmation")
+  check(
+    vim.deep_equal(
+      vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos(".")),
+      inner
+    )
+  )
+  normal_input("<Esc>")
+  check(pick("d"))
+  api.nvim_feedkeys(vim.keycode(";<Esc>"), "nt", false)
+  check(not jump.treesitter_pick() and vim.fn.mode() == "v")
+  check(
+    vim.deep_equal(
+      vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos(".")),
+      ancestor
+    ),
+    "cancel preserves Visual selection"
+  )
+  normal_input("<Esc>")
+
+  local selection = vim.o.selection
+  vim.o.selection = "exclusive"
+  check(pick("<CR>"))
+  check(
+    vim.deep_equal(
+      vim.fn.getregion(
+        vim.fn.getpos("v"),
+        vim.fn.getpos("."),
+        { exclusive = true }
+      ),
+      { "中文" }
+    )
+  )
+  normal_input("<Esc>")
+  vim.o.selection = selection
 end
 vim.bo.filetype = ""
 
@@ -303,7 +417,7 @@ buffer({ "destination" })
 local destination = api.nvim_get_current_win()
 vim.wo.statuscolumn = "%l:"
 api.nvim_set_current_win(win)
-check(not run("search", "des<Esc>", { scope = "window" }))
+check(not run("search", "d", { scope = "window" }))
 check(
   api.nvim_get_current_win() == win,
   "single-window override must stay in the origin"
