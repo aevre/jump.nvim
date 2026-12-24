@@ -41,11 +41,23 @@ Options merge from lowest to highest precedence: built-in defaults → top-level
 
 | Mode        | Options                                                                                                                                                                                                                                                                                         |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Search      | `label_style = 'overlay'` displays labels over the text after matches; `'inline'` shifts displayed text instead of covering it. `on_no_match = 'cancel'` cancels on a failed query extension; `'jump'` uses the previous query's first ranked match. A first-key or prefilled miss never jumps. |
+| Search      | `label_style` controls label placement. `on_no_match` controls what happens when an added character leaves no matches. |
 | Word        | `filter = false` starts with labels; `true` starts with query entry. `word_position = 'start'` or `'end'` lands on the first or last character.                                                                                                                                                 |
 | Line        | `filter = false`; `position = 'nonblank'` can be `'first'`, `'middle'`, or a 1-based character column. `include_empty = false` skips whitespace-only lines; `include_current = true` includes the origin cursor line.                                                                           |
 | Char        | `multi_line = true` scans visible, unfolded rows. Set `false` for the current line only. An explicit `count` or a mapping count selects the Nth target directly.                                                                                                                                |
 | Tree-sitter | The picker uses `labels`, `max_targets`, `prompt`, and `highlights.label`. It selects ranges in the current buffer.                                                                                                                                                                             |
+
+#### Search labels and failed queries
+
+- `label_style = 'overlay'` (default): Draw labels over the text after matches.
+- `label_style = 'inline'`: Shift displayed text instead of covering it.
+
+When adding a character leaves no matches:
+
+- `on_no_match = 'cancel'` (default): End the session without moving the cursor.
+- `on_no_match = 'jump'`: Jump to the first ranked match for the previous query.
+
+A first-key or prefilled miss never jumps.
 
 ### Jump behavior
 
@@ -72,8 +84,24 @@ Pinyin schemes also accept literal text. Omit tones and use `v` for `ü` in full
 - **Search:** type a query, then a label or `<CR>` for the first ranked match. Keys that can extend the query are not offered as labels. Narrow the query if too few keys are available. A preview does not move the cursor.
 - **Word:** ASCII letters, digits, and underscores form words; contiguous Han characters form separate runs. This is not dictionary segmentation. In filter mode, Word matches each segment; Line matches the whole line and offers at most one target per line per window. Press `<CR>` to accept a filter before choosing a label.
 - **Line:** labels use the number gutter even when line numbers are off. The original `'statuscolumn'` is restored when the session ends.
-- **Char:** `f` and `F` land on the character forward and backward. `t` and `T` stop before and after it, respectively. `;` repeats the last successful Char search in its original direction; `,` reverses it. Char matching is literal and case-sensitive.
-- **Tree-sitter:** `treesitter_pick()` immediately selects the innermost named node, with inline labels at node boundaries. `;` expands, `,` shrinks, and both wrap. A label selects directly, `<CR>` confirms, and `<Esc>` restores the original cursor or Visual selection. `treesitter()` selects or expands directly without labels. Both require a parser for the current buffer.
+#### Char
+
+Char matching is literal and case-sensitive.
+
+- `f` / `F`: Find the character forward or backward and land on it.
+- `t` / `T`: Stop just before the forward match or just after the backward match.
+- `;` / `,`: Repeat the last successful Char lookup in its original or opposite direction.
+
+#### Tree-sitter
+
+`treesitter_pick()` immediately selects the innermost named node and draws inline labels at node boundaries.
+
+- `;` / `,`: Expand or shrink the selection, wrapping at either end.
+- Label: Select the corresponding node directly.
+- `<CR>`: Confirm the current selection.
+- `<Esc>`: Restore the original cursor position or Visual selection.
+
+`treesitter()` selects or expands directly without labels. Both functions require a parser for the current buffer.
 
 Char and Tree-sitter are Normal/Visual APIs, not operator-pending motions. Bind them in `n` and `x` to leave native operators such as `df`, `ct`, and dot repeat intact.
 

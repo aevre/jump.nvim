@@ -51,7 +51,14 @@ require('jump').setup({
 })
 ```
 
-以上为默认值。可在全局、模式或单次调用中覆盖配置，完整选项见[配置手册](docs/reference.zh-CN.md#配置)。
+以上为默认值，可在全局、模式或单次调用中覆盖。
+
+追加字符后无匹配时，由 `search.on_no_match` 决定后续行为：
+
+- `'cancel'`（默认）：退出搜索，光标不动。
+- `'jump'`：跳到上一段有效查询的首选匹配。
+
+首键或预填查询就无匹配时，两种配置都不跳转。完整选项见[配置手册](docs/reference.zh-CN.md#配置)。
 
 ## 🚀 使用方法
 
@@ -63,7 +70,13 @@ require('jump').setup({
 | Char        | 输入字符后按标签，或按 `<CR>` 跳到最近处；带计数时直接跳到第 N 个目标。                             |
 | Tree-sitter | 标签选择会立即选中最内层命名节点。按 `;` 扩大、`,` 缩小，按标签直接选中对应范围，或按 `<CR>` 确认。 |
 
-按 `<Esc>` 取消。Word 和 Line 可通过 `filter = true` 或非空 `query` 筛选目标，按 `<CR>` 确认筛选后再选标签。Search 不接管 `/` 或 `?`。
+按 `<Esc>` 取消。Search 不接管 `/` 或 `?`。
+
+- **Word 和 Line 筛选**：传入 `filter = true` 或非空 `query`。按 `<CR>` 确认筛选后再选标签。
+- **Char 重复查找**：`;` 沿上次成功查找的原方向继续，`,` 反向继续。默认扫描当前窗口可见、未折叠的行。用 `char = { multi_line = false }` 可限制到当前行。
+- **Tree-sitter 标签选择**：标签显示在节点边界。扩大和缩小选区都可循环。按 `<Esc>` 恢复原光标位置或 Visual 选区。
+
+Char 和 Tree-sitter 可映射到普通与 Visual 模式（`n` 和 `x`），不用于操作符等待模式。
 
 ## 📡 API
 
@@ -95,6 +108,9 @@ vim.keymap.set({ 'n', 'x' }, 'S', jump.treesitter_pick, { desc = 'Jump: syntax n
 
 ## 🌈 高亮
 
-Search 的标签使用 `JumpSearchLabel`，Search 和 Word 使用 `JumpBackdrop` 压暗周围文字。可以自定义高亮组，或在 `setup()` 中设置 `highlights.label`、`highlights.backdrop`，详见[默认高亮](docs/reference.zh-CN.md#高亮)。
+- `JumpSearchLabel` 用于 Search 标签。
+- `JumpBackdrop` 用于压暗 Search 和 Word 中的周围文字。
+
+可以自定义高亮组，或在 `setup()` 中设置 `highlights.label`、`highlights.backdrop`。详见[默认高亮](docs/reference.zh-CN.md#高亮)。
 
 内置词典来自 [pinyin-data](https://github.com/mozillazg/pinyin-data)，采用 [MIT 许可](data/pinyin.LICENSE)。

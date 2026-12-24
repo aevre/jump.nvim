@@ -51,7 +51,14 @@ require('jump').setup({
 })
 ```
 
-These are defaults. Override options globally, per mode, or per call. See the [configuration reference](docs/reference.md#configuration) for all options.
+These are defaults. You can override them globally, per mode, or per call.
+
+When adding a character leaves no matches, `search.on_no_match` controls what happens:
+
+- `'cancel'` (default): End the session without moving the cursor.
+- `'jump'`: Jump to the first ranked match for the previous query.
+
+A first-key or prefilled miss never jumps. See the [configuration reference](docs/reference.md#configuration) for all options.
 
 ## 🚀 Usage
 
@@ -63,7 +70,13 @@ These are defaults. Override options globally, per mode, or per call. See the [c
 | Char        | Type a character, then press a label or `<CR>` for the nearest target. A count selects the Nth target directly.                                       |
 | Tree-sitter | The picker selects the innermost named node immediately. Press `;` to expand, `,` to shrink, a label to select directly, or `<CR>` to confirm.        |
 
-Press `<Esc>` to cancel. In Word and Line, pass `filter = true` or a nonempty `query` to filter candidates; press `<CR>` to accept the filter before choosing a label. Search does not take over `/` or `?`.
+Press `<Esc>` to cancel. Search does not take over `/` or `?`.
+
+- **Word and Line filters:** Pass `filter = true` or a nonempty `query`. Press `<CR>` to accept the filter before choosing a label.
+- **Char repeat:** `;` continues in the original direction, and `,` reverses it. Char scans visible, unfolded rows in the current window. Set `char = { multi_line = false }` to search only the current line.
+- **Tree-sitter labels:** Labels appear inline at node boundaries. Expanding and shrinking wrap at either end. Press `<Esc>` to restore the original cursor position or Visual selection.
+
+Map Char and Tree-sitter in Normal and Visual modes (`n` and `x`), not operator-pending mode.
 
 ## 📡 API
 
@@ -95,6 +108,9 @@ The [examples](docs/reference.md#examples) include optional `f`/`t` mappings and
 
 ## 🌈 Highlights
 
-Search uses `JumpSearchLabel` for labels. Search and Word use `JumpBackdrop` to dim surrounding text. Override the colorscheme groups or set `highlights.label` and `highlights.backdrop` in `setup()`. See [highlight defaults](docs/reference.md#highlights).
+- `JumpSearchLabel` styles Search labels.
+- `JumpBackdrop` dims surrounding text in Search and Word.
+
+Override the colorscheme groups or set `highlights.label` and `highlights.backdrop` in `setup()`. See [highlight defaults](docs/reference.md#highlights).
 
 The bundled dictionary comes from [pinyin-data](https://github.com/mozillazg/pinyin-data) under the [MIT license](data/pinyin.LICENSE).

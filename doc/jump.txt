@@ -41,11 +41,14 @@ Usage                                                             *jump-usage*
 
 :JumpSearch                                                       *:JumpSearch*
     Type a query and then a displayed single-key label. No Enter is needed.
-    If an added character leaves no matches, cancel by default. Set
-    on_no_match to 'jump' to jump to the previous query's first ranked
-    match instead. A first-key or prefilled miss does not jump.
-    Keys that continue the query are not used as labels. <CR> optionally
-    jumps to the first ranked result.
+    Keys that continue the query are not used as labels. <CR> jumps to
+    the first ranked result.
+
+    If an added character leaves no matches, see on_no_match:
+      'cancel'  End the session without moving the cursor (default).
+      'jump'    Jump to the first ranked result for the previous query.
+
+    A first-key or prefilled miss never jumps.
 
 :JumpWord                                                     *:JumpWord*
     Type a label directly. Targets are ASCII word runs or contiguous Han
@@ -180,14 +183,20 @@ visible, unfolded lines in the current window; set char.multi_line = false
 in setup() to limit it to the current line. ; and , repeat the last successful
 Char lookup in the original and opposite direction respectively.
 
-Tree-sitter needs a parser for the buffer. treesitter_pick() immediately
-selects the innermost named node and shows inline labels at node boundaries.
-Press ; to expand, , to shrink (both wrap), a label to select directly, or
-<CR> to confirm. <Esc> restores the original position or Visual selection.
-treesitter() uses |vim.treesitter.select()|
-for direct selection or expansion without labels. Without a parser both APIs
-return false and a reason. Char and Tree-sitter are not operator-pending
-motions; native operators and dot repeat remain unchanged.
+treesitter_pick() immediately selects the innermost named node and shows
+inline labels at node boundaries.
+
+    ; / ,   Expand or shrink, wrapping at either end.
+    Label   Select the corresponding node directly.
+    <CR>    Confirm the current selection.
+    <Esc>   Restore the original cursor position or Visual selection.
+
+treesitter() uses |vim.treesitter.select()| for selection without labels.
+Both functions require a parser for the buffer. Without a parser they return
+false and a reason.
+
+Map Char and Tree-sitter in Normal and Visual mode only. Neither is an
+operator-pending motion; native operators and dot repeat remain unchanged.
 
 ==============================================================================
 Highlights                                                   *jump-highlights*
