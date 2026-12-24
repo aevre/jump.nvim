@@ -1,0 +1,418 @@
+local check = dofile("tests/check.lua")
+local api = vim.api
+local jump = require("jump")
+local config = require("jump.config")
+check(config.get("search").highlights.label == "JumpSearchLabel")
+local search_label = api.nvim_get_hl(0, { name = "JumpSearchLabel" })
+check(
+  search_label.bold and search_label.bg and search_label.fg ~= search_label.bg
+)
+check(
+  search_label.bg ~= api.nvim_get_hl(0, { name = "IncSearch", link = false }).bg
+)
+vim.cmd("colorscheme default")
+local restored = api.nvim_get_hl(0, { name = "JumpSearchLabel" })
+check(
+  restored.bold
+    and restored.bg == search_label.bg
+    and restored.fg == search_label.fg
+)
+local function check_backdrop(fg, bg, expected)
+  api.nvim_set_hl(0, "Comment", { fg = fg })
+  api.nvim_set_hl(0, "Normal", { bg = bg })
+  vim.cmd("highlight clear JumpBackdrop")
+  api.nvim_exec_autocmds("ColorScheme", {})
+  check(api.nvim_get_hl(0, { name = "JumpBackdrop" }).fg == expected)
+end
+check_backdrop(0x808080, 0x000000, 0x606060)
+check_backdrop(0x808080, 0xffffff, 0xa0a0a0)
+vim.cmd("colorscheme default")
+check(
+  config.get("search").backdrop
+    and config.get("search").highlights.backdrop == "JumpBackdrop"
+)
+check(not config.get("search", { backdrop = false }).backdrop)
+check(
+  config.get("word").backdrop
+    and config.get("word").highlights.backdrop == "JumpBackdrop"
+)
+check(not config.get("word", { backdrop = false }).backdrop)
+check(not config.get("line").backdrop)
+check(config.get("word").highlights.label == "IncSearch")
+jump.setup({
+  highlights = { label = "Title" },
+  search = { highlights = { label = "Special" } },
+})
+check(config.get("search").highlights.label == "Special")
+check(config.get("word").highlights.label == "Title")
+check(
+  config.get("search", { highlights = { label = "Identifier" } }).highlights.label
+    == "Identifier"
+)
+jump.setup()
+local function buffer(lines)
+  api.nvim_buf_set_lines(0, 0, -1, false, lines)
+  api.nvim_win_set_cursor(0, { 1, 0 })
+end
+local function run(mode, keys, opts)
+  -- Use real typeahead and getcharstr(), not a stubbed session reader.
+  api.nvim_feedkeys(vim.keycode(keys), "nt", false)
+  local target = jump[mode](opts)
+  check(vim.fn.getcharstr(0) == "", "unconsumed input: " .. mode)
+  return target
+end
+
+buffer({ "hello", "  中文测试" })
+check(not run("search", "ssk<Esc>"))
+check(not run("search", "helloX<Esc>"))
+check(not run("search", "hello<C-c>"))
+check(not run("word", "<Esc>"))
+check(not run("line", "<Esc>"))
+check(vim.deep_equal(api.nvim_win_get_cursor(0), { 1, 0 }))
+check(not jump.cancel(), "cancel left an active session")
+jump.setup({ labels = "lo" })
+check(
+  run("search", "hellol").row == 0,
+  "a matching query extension must take priority over a live label"
+)
+jump.setup()
+buffer({ "axaxax" })
+local char_target = run("char", "x<CR>", { kind = "f" })
+check(
+  char_target and char_target.col == 1,
+  "char f should select the first later match"
+)
+buffer({ "axaxax" })
+char_target = run("char", "x", { kind = "f", count = 2 })
+check(
+  char_target and char_target.col == 3,
+  "char count should select the requested match"
+)
+buffer({ "axaxax" })
+char_target = run("char", "x<CR>", { kind = "t" })
+check(
+  char_target and char_target.col == 0,
+  "char t should land before the match"
+)
+buffer({ "汉x汉x汉" })
+api.nvim_win_set_cursor(0, { 1, 10 })
+char_target = run("char", "xa", { kind = "F" })
+check(
+  char_target and char_target.col == 7,
+  "char F should handle multibyte positions"
+)
+buffer({ "none" })
+check(not run("char", "x", { kind = "f" }), "char miss should not move")
+buffer({ "x at origin", "x x" })
+check(not run("char", "x", { kind = "f", multi_line = false }))
+check(not run("char", "x<Esc>", { kind = "f" }))
+check(run("char", "x<CR>", { kind = "f" }).row == 1)
+check(run("char", "", { kind = ";" }).col == 2)
+check(run("char", "", { kind = "," }).col == 0)
+check(run("char", "", { kind = "," }).row == 0)
+buffer({ "x甲x乙" })
+api.nvim_win_set_cursor(0, { 1, 4 })
+check(run("char", "x<CR>", { kind = "T" }).col == 1)
+
+local function normal_input(keys)
+  api.nvim_feedkeys(vim.keycode(keys), "xt", false)
+end
+vim.keymap.set({ "n", "x" }, "f", function()
+  jump.char({ kind = "f" })
+end)
+buffer({ "axaxax" })
+normal_input("2fx")
+check(api.nvim_win_get_cursor(0)[2] == 3, "mapped count must bypass labels")
+normal_input("0dfx")
+check(
+  api.nvim_get_current_line() == "axax",
+  "native operator-pending f must remain intact"
+)
+normal_input(".")
+check(
+  api.nvim_get_current_line() == "ax",
+  "native dot repeat must remain intact"
+)
+buffer({ "origin", "xx" })
+normal_input("v1fx")
+check(
+  vim.fn.mode() == "v" and vim.fn.getpos("v")[2] == 1,
+  "Char must preserve the Visual anchor"
+)
+check(
+  api.nvim_win_get_cursor(0)[1] == 2,
+  "Visual Char must move the active endpoint"
+)
+normal_input("<Esc>")
+vim.keymap.del({ "n", "x" }, "f")
+
+buffer({ "local value = foo(123)" })
+vim.bo.filetype = "jump_test_missing_parser"
+check(not jump.treesitter(), "no parser must not enter Visual mode")
+check(vim.fn.mode() == "n")
+vim.bo.filetype = "lua"
+local parser_ok, parser = pcall(vim.treesitter.get_parser, 0)
+if parser_ok and parser then
+  api.nvim_win_set_cursor(0, { 1, 18 })
+  check(jump.treesitter())
+  local first = vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."))
+  check(vim.fn.mode() == "v" and first[1] == "123")
+  check(jump.treesitter())
+  local parent = vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."))
+  check(
+    #parent[1] > #first[1],
+    "Tree-sitter should expand the Visual selection"
+  )
+  normal_input("<Esc>")
+end
+vim.bo.filetype = ""
+
+buffer({ "hello", "  中文测试" })
+local target = run("search", "中文<BS>文a")
+check(
+  target and target.row == 1 and target.col == 2,
+  "live Search label or Unicode backspace failed"
+)
+
+buffer({ "hell", "hello" })
+check(
+  run("search", "hellx", { labels = "ox" }).label == "x",
+  "query continuation key must not be displayed as a label"
+)
+
+buffer({ "hello hell" })
+api.nvim_win_set_cursor(0, { 1, 5 })
+check(
+  run("search", "o", { query = "hell", direction = "forward", labels = "ox" }).col
+    == 6,
+  "an out-of-direction query extension must not reserve a label"
+)
+
+buffer({ "q q q q" })
+check(
+  run("search", "qb", { labels = "ab" }).col == 2,
+  "Search uses single-key labels"
+)
+api.nvim_win_set_cursor(0, { 1, 0 })
+check(
+  run("search", "q<CR>").col == 0,
+  "Enter jumps to the first match instead of entering label mode"
+)
+
+buffer({ "ho", "he" })
+check(
+  run("search", "heb", { labels = "ab" }).row == 1,
+  "remaining match should retain its label"
+)
+
+buffer({ "api中文!" })
+check(run("word", "s").col == 3, "ASCII/Han word boundary")
+api.nvim_win_set_cursor(0, { 1, 0 })
+check(run("word", "s", { word_position = "end" }).col == 6, "Han word end")
+api.nvim_win_set_cursor(0, { 1, 0 })
+check(
+  run("word", "<CR>a", { query = "zhongwen" }).col == 3,
+  "pinyin Word filter"
+)
+
+buffer({ "a b c d" })
+check(
+  run("word", "ab", { labels = "ab" }).col == 6,
+  "multi-key label was shadowed"
+)
+
+buffer({ "alpha", "  中文" })
+local ui = require("jump.ui")
+local echo, calls = api.nvim_echo, 0
+api.nvim_echo = function()
+  calls = calls + 1
+end
+ui.show({}, "", "Search", config.get("search"))
+ui.clear()
+check(calls == 0, "default sessions must not emit prompt messages")
+local with_prompt = config.get("search", { prompt = true })
+ui.show({}, "", "Search  hello", with_prompt)
+ui.show({}, "", "Search  hello", with_prompt)
+check(calls == 1, "identical prompt updates should not emit another message")
+ui.clear()
+check(calls == 2, "clear should only reset a displayed prompt")
+api.nvim_echo = echo
+local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
+local ok, err = pcall(config.get, "search", { label_style = "eol" })
+check(not ok and tostring(err):find("invalid label_style", 1, true))
+local mark, style, column = api.nvim_buf_set_extmark
+api.nvim_buf_set_extmark = function(buffer_id, ns, row, col, opts)
+  if opts.virt_text then
+    style, column = opts.virt_text_pos, col
+  end
+  return mark(buffer_id, ns, row, col, opts)
+end
+---@param mode Jump.Mode
+---@param options Jump.Options
+---@param expected 'overlay'|'inline'
+local function check_label_style(mode, options, expected)
+  ---@type Jump.Target
+  local target =
+    { win = win, buf = buf, row = 0, col = 0, type = mode, label = "a" }
+  if mode == "search" then
+    target.match =
+      { col = 0, end_col = 2, kind = "exact", score = 0, scheme = "literal" }
+  end
+  style, column = nil, nil
+  ui.show({ target }, "", mode, config.get(mode, options))
+  ui.clear()
+  check(
+    style == expected and column == (mode == "search" and 2 or 0),
+    "unexpected label rendering: " .. mode
+  )
+end
+check_label_style("search", {}, "overlay")
+check_label_style("search", { label_style = "inline" }, "inline")
+check_label_style("word", { label_style = "inline" }, "overlay")
+api.nvim_buf_set_extmark = mark
+vim.wo.statuscolumn = "%l|"
+ui.show(
+  { { win = win, buf = buf, row = 1, col = 2, type = "line", label = "ab" } },
+  "a",
+  "Line",
+  config.get("line")
+)
+check(
+  api
+    .nvim_eval_statusline(vim.wo.statuscolumn, { winid = win, use_statuscol_lnum = 2 }).str
+    :match("^%s*b%s*$")
+)
+ui.clear()
+check(
+  vim.wo.statuscolumn == "%l|",
+  "clear must restore the original statuscolumn"
+)
+check(not run("line", "<Esc>"))
+check(
+  vim.wo.statuscolumn == "%l|",
+  "Line cancellation must restore statuscolumn"
+)
+check(
+  run("line", "<CR>a", { query = "zhongwen" }).col == 2,
+  "Line filter target"
+)
+check(vim.wo.statuscolumn == "%l|", "Line selection must restore statuscolumn")
+buffer({ "origin" })
+vim.cmd("vnew")
+buffer({ "destination" })
+local destination = api.nvim_get_current_win()
+vim.wo.statuscolumn = "%l:"
+api.nvim_set_current_win(win)
+check(not run("search", "des<Esc>", { scope = "window" }))
+check(
+  api.nvim_get_current_win() == win,
+  "single-window override must stay in the origin"
+)
+check(
+  run("search", "desa").win == destination,
+  "Search visits splits by default"
+)
+for _, mode in ipairs({ "word", "line" }) do
+  api.nvim_set_current_win(win)
+  check(run(mode, "a").win == win, mode .. " defaults to the current window")
+  check(
+    run(mode, "s", { scope = "windows" }).win == destination,
+    mode .. " can jump to another split"
+  )
+end
+check(
+  vim.wo[win].statuscolumn == "%l|"
+    and vim.wo[destination].statuscolumn == "%l:"
+)
+local collect = require("jump.core.collect")
+local function windows(opts)
+  return vim.tbl_map(function(view)
+    return view.win
+  end, collect.views(config.get("search", opts)))
+end
+vim.bo.filetype = "noice"
+api.nvim_set_current_win(win)
+check(vim.deep_equal(windows(), { win }), "default exclusion matches filetype")
+check(
+  vim.tbl_contains(windows({ exclude = {} }), destination),
+  "an empty list overrides defaults"
+)
+check(vim.deep_equal(
+  windows({
+    exclude = {
+      function(w)
+        return w == destination
+      end,
+    },
+  }),
+  { win }
+))
+api.nvim_set_current_win(destination)
+check(
+  vim.deep_equal(windows(), { win }),
+  "multi-window exclusion also applies to the origin"
+)
+check(
+  vim.deep_equal(windows({ scope = "window" }), { destination }),
+  "single-window mode ignores excludes"
+)
+check(
+  not pcall(config.get, "search", { exclude = { true } }),
+  "invalid exclusion entries are rejected"
+)
+vim.cmd("close!")
+buffer({ "origin", "  中文字", "end" })
+local function search_motion(jump_opts, query, keys)
+  return run(
+    "search",
+    keys or "",
+    { query = query or "中文", jump = jump_opts }
+  )
+end
+check(search_motion({ autojump = true, pos = "end" }))
+check(
+  vim.deep_equal(api.nvim_win_get_cursor(0), { 2, 5 }),
+  "jump to last Han character"
+)
+api.nvim_win_set_cursor(0, { 1, 0 })
+check(search_motion({ autojump = true, pos = "end", offset = 1 }))
+check(
+  vim.deep_equal(api.nvim_win_get_cursor(0), { 2, 8 }),
+  "offset counts characters"
+)
+check(search_motion({ autojump = true, pos = "range", inclusive = false }))
+check(vim.fn.mode() == "v" and vim.o.selection == "exclusive")
+vim.cmd("normal! y")
+check(
+  vim.fn.getreg('"') == "中文" and vim.o.selection ~= "exclusive",
+  "range and selection restoration"
+)
+vim.cmd("clearjumps")
+api.nvim_win_set_cursor(0, { 1, 0 })
+check(search_motion({ autojump = true, jumplist = false }))
+check(#vim.fn.getjumplist()[1] == 0, "disabled jumplist")
+api.nvim_win_set_cursor(0, { 1, 0 })
+vim.o.hlsearch = true
+vim.v.hlsearch = 1
+check(search_motion({
+  autojump = true,
+  register = true,
+  history = true,
+  nohlsearch = true,
+}))
+check(#vim.fn.getjumplist()[1] > 0, "jumplist enabled")
+check(
+  vim.fn.getreg("/") == "\\c\\V中文"
+    and vim.fn.histget("search", -1) == vim.fn.getreg("/")
+)
+check(vim.v.hlsearch == 0, "native search highlight cleared")
+buffer({ "q q" })
+check(
+  not run(
+    "search",
+    "<Esc>",
+    { query = "q", max_targets = 1, jump = { autojump = true } }
+  ),
+  "limit must not create a false unique match"
+)
+print("jump.nvim session tests: ok")

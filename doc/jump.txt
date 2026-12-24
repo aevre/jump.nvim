@@ -1,0 +1,157 @@
+*jump.nvim*                  Search, word and line jumps for Nvim 0.13+
+
+中文帮助：|jump.nvim-zh|
+
+===============================================================================
+1. Usage                                                       *jump-usage*
+
+Add the complete plugin directory (including data/) to 'runtimepath' or load
+it through a plugin manager. No default mappings are installed. >lua
+    local jump = require('jump')
+    jump.setup({ input = { default = 'pinyin' } })
+    vim.keymap.set('n', '<leader>js', function() jump.search() end)
+    vim.keymap.set('n', '<leader>jw', function() jump.word() end)
+    vim.keymap.set('n', '<leader>jl', function() jump.line() end)
+<
+:JumpSearch                                                   *:JumpSearch*
+    Type a query and then a displayed single-key label. No Enter is needed.
+    Keys that continue the query are not used as labels. <CR> optionally
+    jumps to the first ranked result.
+
+:JumpWord                                                     *:JumpWord*
+    Type a label directly. Targets are ASCII word runs or contiguous Han
+    runs, not linguistically segmented Chinese words.
+
+:JumpLine                                                     *:JumpLine*
+    Type a label in the number gutter. The session restores 'statuscolumn'
+    when it ends. The label does not determine the destination column.
+
+<Esc> cancels. Word and Line accept filter=true or a prefilled query; in that
+case press <CR> to accept the filter and choose a label.
+
+===============================================================================
+2. Input schemes                                               *jump-input*
+
+Use input.default in setup(), a mode table, or a single call:
+    english        Case-insensitive literal matching by default.
+    pinyin         Full pinyin (zhongwen -> 中文), the default.
+    xiaohe         Bundled, on-demand Xiaohe (vswf -> 中文).
+    double_pinyin  Compatibility alias for xiaohe.
+
+Pinyin schemes also match literal text and support mixed queries and multiple
+readings per character. Use v for ü; omit tones. For example, apivswf matches
+API中文 with Xiaohe, and isqk matches 重庆.
+
+                                              *jump.register_double_pinyin()*
+register_double_pinyin(name, scheme)
+    Register a unique name before selecting it via input.default. The maps
+    initial and final map syllable parts to one lowercase ASCII letter or
+    semicolon. The zero map gives whole zero-initial syllables two keys.
+    Omitted single-letter initials keep their own key; syllables without
+    complete mappings are skipped. For example (partial layout): >lua
+        require('jump').register_double_pinyin('my_shuangpin', {
+          initial = { zh = 'a' },
+          final = { ong = 'b', en = 'c' },
+          zero = { ai = 'dd' },
+        })
+        require('jump').search({ input = { default = 'my_shuangpin' } })
+<
+    Here abwc matches 中文 and dd matches 爱.
+
+                                                       *jump.register_input()*
+register_input(name, provider)
+    For custom rules beyond the mapping tables. The required
+    codes(char, codepoint) callback returns a list of nonempty encodings;
+    optional query(text) normalizes the query. Literal matching still works.
+
+===============================================================================
+3. Configuration                                               *jump-config*
+
+Precedence: defaults, top-level setup(), mode-specific setup() (search, word,
+line), per-call options. Common options:
+    scope           'windows' for Search by default (normal splits in the
+                    current tab), 'window' for Word and Line.
+    exclude         Multi-window only: exact filetypes or functions taking
+                    a window ID and returning true to skip it. Replaces the
+                    default list: notify, cmp_menu, noice, flash_prompt.
+    direction       'both', 'forward', or 'backward' relative to the cursor.
+    range           Inclusive 1-based row pair, intersected with visible rows.
+    labels          Unique ASCII letters or digits, in preferred order.
+    label_style     Search only: 'overlay' (default) or 'inline'. Inline
+                    inserts labels after matches, shifting displayed text
+                    instead of covering it.
+    max_targets     Candidate limit; default 300.
+    max_line_bytes  Match text length limit; default 2048.
+    max_query_bytes Query length limit; default 64.
+    preview         Highlight the first ranked candidate; default true.
+    prompt          Echo the current input to messages; default off.
+    backdrop        Dim text using JumpBackdrop by default, on for Search
+                    and Word. Override the group with highlights.backdrop.
+    jump            Jump behavior; see |jump-motion|.
+    query           Initial query (starts filtering for Word and Line).
+    matcher         rank, max_gap, fuzzy, partial, segmented.
+                    Lower rank scores win; false disables a match kind.
+    highlights      match, label, preview, selected, backdrop group names.
+
+Word: filter and word_position ('start' or 'end').
+Line: filter, include_empty, include_current, and position ('first',
+'nonblank', 'middle', or a 1-based character column).
+
+Search labels use JumpSearchLabel (bold navy on a soft blue background).
+Override that group or set search.highlights.label to another group.
+
+===============================================================================
+4. Jump behavior                                             *jump-motion*
+
+    jumplist    Save the origin; default true.
+    pos         Search: 'start' (default), 'end', or 'range' (Visual).
+    offset      Character offset on the destination line; ignored for ranges.
+    inclusive   Override 'selection' temporarily for Visual ranges only.
+    autojump    Jump if exactly one candidate exists; default false.
+    history     Store the literal query as a Vim search pattern; default false.
+    register    Set the native search register to that pattern; default false.
+    nohlsearch  Clear native search highlighting after a jump; default false.
+
+Word and Line retain their target columns. An unset offset attempts to move
+one character right for a backward Search end jump. Native search cannot
+replay pinyin or double-pinyin matching. Operator-pending is not supported.
+
+===============================================================================
+5. Lua API                                                       *jump-api*
+
+    setup(opts?)              Set global and mode options.
+    search(opts?)             Start Search.
+    word(opts?)               Start Word, with optional filtering.
+    line(opts?)               Start Line, with optional filtering.
+    jump({ mode = ..., ... }) Start the specified mode.
+    cancel()                  Stop the active session, if any.
+    char({ kind = key })      Char motion or repeat. See |jump-char|.
+    treesitter()              Select a syntax node or expand the selection.
+
+Jump calls return the selected target (0-based row and byte column), or nil
+when no jump occurs. A busy session also returns a reason as the second value.
+Invalid configurations raise errors. See |jump-input| for registration APIs.
+
+Optional mappings                                                *jump-char*
+
+Neither Char nor Tree-sitter installs mappings. Map in Normal and Visual
+modes only, for example: >lua
+    local jump = require('jump')
+    for _, key in ipairs({ 'f', 'F', 't', 'T', ';', ',' }) do
+      vim.keymap.set({ 'n', 'x' }, key, function() jump.char({ kind = key }) end)
+    end
+    vim.keymap.set({ 'n', 'x' }, 'S', jump.treesitter)
+<
+Char reads a case-sensitive literal character. Pick a label or press <CR> for
+the nearest candidate. A count selects the Nth without labels. Char uses
+visible, unfolded lines in the current window; set char.multi_line = false
+in setup() to limit it to the current line. ; and , repeat the last successful
+Char lookup in the original and opposite direction respectively.
+
+Tree-sitter uses |vim.treesitter.select()| and needs a parser for the buffer.
+Without a parser it returns false and a reason. Neither API is an
+operator-pending motion; native operators and dot repeat remain unchanged.
+
+If a manually installed help tag is missing, run :helptags ALL.
+
+vim:tw=78:ts=8:noet:ft=help:norl:
