@@ -112,6 +112,7 @@ char、treesitter）、单次调用选项。
     query           预填查询；对 Word 和 Line 会启动筛选。
     matcher         rank、max_gap、fuzzy、partial、segmented。
                     rank 越小越优先，false 禁用相应匹配类别。
+    match           自定义匹配器，见 |jump-zh-custom-matcher|。
     highlights      match、label、preview、selected、backdrop 高亮组。
 
 Word 可配 filter 和 word_position（'start' 或 'end'）。Line 可配 filter、
@@ -119,6 +120,15 @@ include_empty、include_current 和 position（'first'、'nonblank'、
 'middle'，或从 1 开始的字符列）。
 
 默认高亮组见 |jump-zh-highlights|。
+
+自定义匹配器                                            *jump-zh-custom-matcher*
+
+match(text, query, opts) 替换 Search 和 Word／Line 筛选的内置匹配器。
+默认 nil，使用内置字面和拼音匹配。只想调整内置行为时，使用 matcher 配置。
+
+回调接收整行或 Word 字段、查询和合并后的配置。无匹配时返回 {}；有匹配时
+返回结果列表，每项包含 col、end_col、kind、score、scheme。列以 text 为基准，
+从 0 开始，按 UTF-8 字节计数；end_col 不包含在范围内。分数越小越优先。
 
 ===============================================================================
 跳转行为                                                       *jump-zh-motion*

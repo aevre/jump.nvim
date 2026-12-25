@@ -37,15 +37,21 @@ Options merge from lowest to highest precedence: built-in defaults → top-level
 - `matcher.max_gap = 0` requires contiguous text; raise it to allow skipped characters. `matcher.fuzzy = false` can be set to `true` to allow one literal substitution.
 - `matcher.rank` overrides scores for `exact`, `prefix`, `substring`, `noncontiguous`, and `fuzzy`. Lower scores rank first; `false` disables that kind. After score, ranking prefers the current window, then row and column distance.
 
+#### Custom matcher: `match`
+
+`match` defaults to `nil`, which uses the built-in matcher. Set `match = function(text, query, opts) ... end` to replace it in Search and Word/Line filters. Unlike `matcher`, which tunes the built-in matcher, `match` bypasses it: literal and pinyin matching are not added automatically.
+
+The callback receives the text to match (a line or a Word segment), the query, and the resolved options. Return `{}` when there are no matches, or a list of `Jump.MatchResult` items with `col`, `end_col`, `kind`, `score`, and `scheme`. Columns are zero-based UTF-8 byte offsets relative to `text`; `end_col` is exclusive and lower scores rank first.
+
 ### Mode options
 
-| Mode        | Options                                                                                                                                                                                                                                                                                         |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Search      | `label_style` controls label placement. `on_no_match` controls what happens when an added character leaves no matches. |
-| Word        | `filter = false` starts with labels; `true` starts with query entry. `word_position = 'start'` or `'end'` lands on the first or last character.                                                                                                                                                 |
-| Line        | `filter = false`; `position = 'nonblank'` can be `'first'`, `'middle'`, or a 1-based character column. `include_empty = false` skips whitespace-only lines; `include_current = true` includes the origin cursor line.                                                                           |
-| Char        | `multi_line = true` scans visible, unfolded rows. Set `false` for the current line only. An explicit `count` or a mapping count selects the Nth target directly.                                                                                                                                |
-| Tree-sitter | The picker uses `labels`, `max_targets`, `prompt`, and `highlights.label`. It selects ranges in the current buffer.                                                                                                                                                                             |
+| Mode        | Options                                                                                                                                                                                                               |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Search      | `label_style` controls label placement. `on_no_match` controls what happens when an added character leaves no matches.                                                                                                |
+| Word        | `filter = false` starts with labels; `true` starts with query entry. `word_position = 'start'` or `'end'` lands on the first or last character.                                                                       |
+| Line        | `filter = false`; `position = 'nonblank'` can be `'first'`, `'middle'`, or a 1-based character column. `include_empty = false` skips whitespace-only lines; `include_current = true` includes the origin cursor line. |
+| Char        | `multi_line = true` scans visible, unfolded rows. Set `false` for the current line only. An explicit `count` or a mapping count selects the Nth target directly.                                                      |
+| Tree-sitter | The picker uses `labels`, `max_targets`, `prompt`, and `highlights.label`. It selects ranges in the current buffer.                                                                                                   |
 
 #### Search labels and failed queries
 
@@ -84,6 +90,7 @@ Pinyin schemes also accept literal text. Omit tones and use `v` for `ü` in full
 - **Search:** type a query, then a label or `<CR>` for the first ranked match. Keys that can extend the query are not offered as labels. Narrow the query if too few keys are available. A preview does not move the cursor.
 - **Word:** ASCII letters, digits, and underscores form words; contiguous Han characters form separate runs. This is not dictionary segmentation. In filter mode, Word matches each segment; Line matches the whole line and offers at most one target per line per window. Press `<CR>` to accept a filter before choosing a label.
 - **Line:** labels use the number gutter even when line numbers are off. The original `'statuscolumn'` is restored when the session ends.
+
 #### Char
 
 Char matching is literal and case-sensitive.
@@ -119,7 +126,7 @@ All functions below are exported by `require('jump')`.
 | `register_input(name, provider)`                                           | Register a unique name. `codes(char, codepoint)` returns nonempty encoding strings (or `{}` for literal only); optional `query(text)` normalizes queries. |
 | `register_double_pinyin(name, scheme)`                                     | Register initial, final, and zero-initial maps. See [Examples](#examples).                                                                                |
 
-A target has `buf`, `win`, `row`, `col`, `type`, and optional `label` and `match`. Rows and columns are zero-based; columns are UTF-8 byte offsets. `match` has a line-relative, end-exclusive range (`col`, `end_col`), `kind`, `score`, and `scheme`. Override matching with `match(text, query, opts)` returning `Jump.MatchResult[]`. See the [LuaLS types](../lua/jump/types.lua).
+A target has `buf`, `win`, `row`, `col`, `type`, and optional `label` and `match`. Rows and columns are zero-based; columns are UTF-8 byte offsets. `match` has a line-relative, end-exclusive range (`col`, `end_col`), `kind`, `score`, and `scheme`. See [Custom matcher](#custom-matcher-match) and the [LuaLS types](../lua/jump/types.lua).
 
 ## Examples
 

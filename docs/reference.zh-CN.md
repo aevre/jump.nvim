@@ -37,15 +37,21 @@
 - `matcher.max_gap = 0` 要求文本连续匹配，增大该值可允许跳过字符。`matcher.fuzzy` 默认关闭，开启后允许一次字面字符替换。
 - `matcher.rank` 可覆盖 `exact`、`prefix`、`substring`、`noncontiguous` 和 `fuzzy` 的分数。越小越优先，`false` 禁用该类型。分数相同则优先当前窗口，再比较行距和列距。
 
+#### 自定义匹配器：`match`
+
+`match` 默认为 `nil`，使用内置匹配器。设置 `match = function(text, query, opts) ... end` 可以替换 Search 和 Word／Line 筛选的匹配逻辑。`matcher` 只是调整内置匹配器；设置 `match` 则会绕过它，不会自动叠加内置的字面或拼音匹配。
+
+回调接收待匹配文本（整行或 Word 字段）、查询和合并后的配置。无匹配时返回 `{}`；有匹配时返回 `Jump.MatchResult` 列表，每项包含 `col`、`end_col`、`kind`、`score` 和 `scheme`。列是相对于 `text` 的从 0 开始的 UTF-8 字节偏移，`end_col` 不包含在范围内，分数越小越优先。
+
 ### 模式选项
 
-| 模式        | 选项                                                                                                                                                                                                          |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Search      | `label_style` 控制标签如何显示；`on_no_match` 控制追加字符后无匹配时的行为。 |
-| Word        | `filter = false` 直接显示标签，设为 `true` 先输入筛选条件。`word_position = 'start'` 或 `'end'` 分别落在首字符或末字符。                                                                                      |
-| Line        | `filter = false`；`position = 'nonblank'` 也可设为 `'first'`、`'middle'` 或从 1 开始的字符列。`include_empty = false` 跳过空白行；`include_current = true` 包含起始光标所在行。                               |
-| Char        | `multi_line = true` 扫描可见、未折叠的行，设为 `false` 则只查当前行。显式 `count` 或映射前的计数直接选择第 N 个目标。                                                                                         |
-| Tree-sitter | 标签选择支持 `labels`、`max_targets`、`prompt` 和 `highlights.label`，仅在当前缓冲区选择语法范围。                                                                                                            |
+| 模式        | 选项                                                                                                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Search      | `label_style` 控制标签如何显示；`on_no_match` 控制追加字符后无匹配时的行为。                                                                                                    |
+| Word        | `filter = false` 直接显示标签，设为 `true` 先输入筛选条件。`word_position = 'start'` 或 `'end'` 分别落在首字符或末字符。                                                        |
+| Line        | `filter = false`；`position = 'nonblank'` 也可设为 `'first'`、`'middle'` 或从 1 开始的字符列。`include_empty = false` 跳过空白行；`include_current = true` 包含起始光标所在行。 |
+| Char        | `multi_line = true` 扫描可见、未折叠的行，设为 `false` 则只查当前行。显式 `count` 或映射前的计数直接选择第 N 个目标。                                                           |
+| Tree-sitter | 标签选择支持 `labels`、`max_targets`、`prompt` 和 `highlights.label`，仅在当前缓冲区选择语法范围。                                                                              |
 
 #### Search 标签与无匹配处理
 
@@ -84,6 +90,7 @@ Search 的 `jump.pos` 支持 `'start'`（默认）、`'end'` 和 `'range'`（Vis
 - **Search**：输入查询后按标签，或按 `<CR>` 跳到首选匹配。能延续查询的键不会显示为标签；标签太少时可缩小查询。预览不会移动光标。
 - **Word**：连续 ASCII 字母、数字和下划线组成单词，连续汉字组成独立的字段，并非词典分词。筛选时，Word 匹配每个字段，Line 匹配整行且每窗口每行最多一个目标。按 `<CR>` 确认筛选后再选标签。
 - **Line**：即使关闭行号，标签也会显示在行号栏。会话结束后恢复原有 `'statuscolumn'`。
+
 #### Char
 
 Char 区分大小写，不使用拼音。
@@ -119,7 +126,7 @@ Char 和 Tree-sitter 用于普通和 Visual 模式，不是操作符等待模式
 | `register_input(name, provider)`                                           | 注册一个唯一名称。`codes(char, codepoint)` 返回非空编码字符串的列表（或 `{}` 表示仅字面匹配）；可选的 `query(text)` 规范化查询。 |
 | `register_double_pinyin(name, scheme)`                                     | 注册声母、韵母和零声母映射，见[示例](#示例)。                                                                                    |
 
-目标包含 `buf`、`win`、`row`、`col`、`type`，也可包含 `label` 和 `match`。行列从 0 开始，列以 UTF-8 字节计数。`match` 包含相对于整行的半开范围 `col`、`end_col`，以及 `kind`、`score` 和 `scheme`。可通过 `match(text, query, opts)` 自定义匹配器，并返回 `Jump.MatchResult[]`。详见 [LuaLS 类型](../lua/jump/types.lua)。
+目标包含 `buf`、`win`、`row`、`col`、`type`，也可包含 `label` 和 `match`。行列从 0 开始，列以 UTF-8 字节计数。`match` 包含相对于整行的半开范围 `col`、`end_col`，以及 `kind`、`score` 和 `scheme`。另见[自定义匹配器](#自定义匹配器match)和 [LuaLS 类型](../lua/jump/types.lua)。
 
 ## 示例
 

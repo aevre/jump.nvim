@@ -125,6 +125,7 @@ line, char, treesitter), per-call options. Common options:
     query           Initial query (starts filtering for Word and Line).
     matcher         rank, max_gap, fuzzy, partial, segmented.
                     Lower rank scores win; false disables a match kind.
+    match           Custom matcher; see |jump-custom-matcher|.
     highlights      match, label, preview, selected, backdrop group names.
 
 Word: filter and word_position ('start' or 'end').
@@ -132,6 +133,17 @@ Line: filter, include_empty, include_current, and position ('first',
 'nonblank', 'middle', or a 1-based character column).
 
 See |jump-highlights| for default groups.
+
+Custom matcher                                             *jump-custom-matcher*
+
+match(text, query, opts) replaces the built-in matcher for Search and Word/
+Line filters. The default, nil, keeps built-in literal and pinyin matching.
+Use matcher options instead when you only want to tune the built-in matcher.
+
+The callback receives a line or Word segment, the query, and resolved options.
+Return {} for no matches, or a list of results with col, end_col, kind, score,
+and scheme. Columns are zero-based UTF-8 byte offsets relative to text;
+end_col is exclusive. Lower scores rank first.
 
 ===============================================================================
 Jump behavior                                                    *jump-motion*
