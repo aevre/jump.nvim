@@ -2,6 +2,8 @@ local check = dofile("tests/check.lua")
 local api = vim.api
 local jump = require("jump")
 local config = require("jump.config")
+
+-- Highlight defaults and colorscheme refresh.
 check(config.get("search").highlights.label == "JumpSearchLabel")
 local search_label = api.nvim_get_hl(0, { name = "JumpSearchLabel" })
 check(
@@ -39,6 +41,8 @@ check(
 check(not config.get("word", { backdrop = false }).backdrop)
 check(not config.get("line").backdrop)
 check(config.get("word").highlights.label == "IncSearch")
+
+-- Setup merging and per-call overrides.
 jump.setup({
   highlights = { label = "Title" },
   search = { highlights = { label = "Special" } },
@@ -50,6 +54,8 @@ check(
     == "Identifier"
 )
 jump.setup()
+
+-- Real input helpers for interactive sessions.
 local function buffer(lines)
   api.nvim_buf_set_lines(0, 0, -1, false, lines)
   api.nvim_win_set_cursor(0, { 1, 0 })
@@ -62,6 +68,7 @@ local function run(mode, keys, opts)
   return target
 end
 
+-- Cancellation and Search no-match handling.
 buffer({ "hello", "  中文测试" })
 check(
   not run("search", "s", { input = { default = "english" } }),
@@ -76,6 +83,8 @@ check(not run("word", "<Esc>"))
 check(not run("line", "<Esc>"))
 check(vim.deep_equal(api.nvim_win_get_cursor(0), { 1, 0 }))
 check(not jump.cancel(), "cancel left an active session")
+
+-- Failed Search extensions cancel or use the previous query.
 buffer({ "origin", "hello" })
 check(
   not run("search", "helloX"),
@@ -90,8 +99,9 @@ check(
   "per-call policy overrides setup"
 )
 jump.setup()
+local invalid_no_match = { on_no_match = "invalid" } --[[@as any]]
 check(
-  not pcall(config.get, "search", { on_no_match = "invalid" }),
+  not pcall(config.get, "search", invalid_no_match),
   "invalid no-match policy is rejected"
 )
 buffer({ "hello", "hello" })
@@ -109,6 +119,8 @@ check(
   vim.fn.getreg("/") == "\\c\\Vhello",
   "fallback uses the last matching query"
 )
+
+-- Search query keys take priority over live labels.
 buffer({ "hello", "  中文测试" })
 jump.setup({ labels = "lo" })
 check(
@@ -116,6 +128,8 @@ check(
   "a matching query extension must take priority over a live label"
 )
 jump.setup()
+
+-- Visual Search label fallback preserves the query and selection.
 buffer({ "origin", "abcdef", "abcdxx" })
 local fuzzy_search = {
   labels = "xy",
@@ -131,6 +145,8 @@ check(vim.fn.mode() == "v" and vim.fn.getpos("v")[2] == 1)
 vim.cmd.normal({ args = { vim.keycode("<Esc>") }, bang = true })
 check(not run("search", "ab<Tab><Esc>", fuzzy_search), "Tab picker cancels")
 check(run("search", "ab<CR>", fuzzy_search), "Enter still jumps directly")
+
+-- Character motion and native repeat behavior.
 buffer({ "axaxax" })
 local char_target = run("char", "x<CR>", { kind = "f" })
 check(
@@ -165,6 +181,7 @@ check(run("char", "x<CR>", { kind = "f" }).row == 1)
 check(run("char", "", { kind = ";" }).col == 2)
 check(run("char", "", { kind = "," }).col == 0)
 check(run("char", "", { kind = "," }).row == 0)
+
 buffer({ "x甲x乙" })
 api.nvim_win_set_cursor(0, { 1, 4 })
 check(run("char", "x<CR>", { kind = "T" }).col == 1)
@@ -201,6 +218,7 @@ check(
 normal_input("<Esc>")
 vim.keymap.del({ "n", "x" }, "f")
 
+-- Tree-sitter selection and interactive picker lifecycle.
 buffer({ "local value = foo(123)" })
 vim.bo.filetype = "jump_test_missing_parser"
 check(not jump.treesitter(), "no parser must not enter Visual mode")
@@ -296,6 +314,7 @@ if parser_ok and parser then
 end
 vim.bo.filetype = ""
 
+-- Search label, Unicode, and line/window behavior.
 buffer({ "hello", "  中文测试" })
 local target = run("search", "中文<BS>文a")
 check(
@@ -334,10 +353,34 @@ check(
   "remaining match should retain its label"
 )
 
+-- Word boundaries and target positions.
 buffer({ "api中文!" })
 check(run("word", "s").col == 3, "ASCII/Han word boundary")
 api.nvim_win_set_cursor(0, { 1, 0 })
-check(run("word", "s", { word_position = "end" }).col == 6, "Han word end")
+check(run("word", "s", { position = "end" }).col == 6, "Han word end")
+
+-- Buffer-local iskeyword and configured empty pairs.
+buffer({ "foo_bar () {} [] baz" })
+local old_iskeyword = vim.bo.iskeyword
+vim.bo.iskeyword = old_iskeyword:gsub(",_", "")
+local targets = require("jump.modes.targets")
+local keyword_targets =
+  targets("word", config.get("word", { position = "end" }), "")
+check(keyword_targets[1].col == 2, "iskeyword splits underscore words")
+local pair_targets = targets(
+  "word",
+  config.get("word", { pairs = { "()", "{}", "[]", '""' } }),
+  ""
+)
+local found_pair = false
+for _, pair_target in ipairs(pair_targets) do
+  found_pair = found_pair or pair_target.col == 11
+end
+check(found_pair, "empty pairs are words")
+vim.bo.iskeyword = old_iskeyword
+
+-- Word filtering and label selection.
+buffer({ "api中文!" })
 api.nvim_win_set_cursor(0, { 1, 0 })
 check(
   run("word", "<CR>a", { query = "zhongwen" }).col == 3,
@@ -350,6 +393,14 @@ check(
   "multi-key label was shadowed"
 )
 
+-- Line target position.
+buffer({ "abc" })
+local line_targets = require("jump.modes.targets")
+local line_end =
+  line_targets("line", config.get("line", { position = "end" }), "")
+check(line_end[1].col == 2, "Line end position")
+
+-- Prompt rendering and line label rendering.
 buffer({ "alpha", "  中文" })
 local ui = require("jump.ui")
 local echo, calls = api.nvim_echo, 0
@@ -367,9 +418,11 @@ ui.clear()
 check(calls == 2, "clear should only reset a displayed prompt")
 api.nvim_echo = echo
 local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
-local ok, err = pcall(config.get, "search", { label_style = "eol" })
+local invalid_label_style = { label_style = "eol" } --[[@as any]]
+local ok, err = pcall(config.get, "search", invalid_label_style)
 check(not ok and tostring(err):find("invalid label_style", 1, true))
-local mark, style, column = api.nvim_buf_set_extmark
+local mark = api.nvim_buf_set_extmark
+local style, column
 api.nvim_buf_set_extmark = function(buffer_id, ns, row, col, opts)
   if opts.virt_text then
     style, column = opts.virt_text_pos, col
@@ -381,8 +434,14 @@ end
 ---@param expected 'overlay'|'inline'
 local function check_label_style(mode, options, expected)
   ---@type Jump.Target
-  local target =
-    { win = win, buf = buf, row = 0, col = 0, type = mode, label = "a" }
+  local target = {
+    win = win,
+    buf = buf,
+    row = 0,
+    col = 0,
+    type = mode,
+    label = "a",
+  }
   if mode == "search" then
     target.match =
       { col = 0, end_col = 2, kind = "exact", score = 0, scheme = "literal" }
@@ -395,10 +454,31 @@ local function check_label_style(mode, options, expected)
     "unexpected label rendering: " .. mode
   )
 end
+-- Search and Word label styles.
 check_label_style("search", {}, "overlay")
 check_label_style("search", { label_style = "inline" }, "inline")
 check_label_style("word", { label_style = "inline" }, "overlay")
+local function check_line_label(position, expected_style, message)
+  style, column = nil, nil
+  ui.show(
+    { { win = win, buf = buf, row = 0, col = 0, type = "line", label = "a" } },
+    "",
+    "Line",
+    config.get("line", { label_position = position })
+  )
+  ui.clear()
+  check(style == expected_style and column == 0, message)
+end
+
+check_line_label(
+  "right",
+  "right_align",
+  "right Line labels use the window edge"
+)
+check_line_label("left", "overlay", "left Line labels use the line start")
 api.nvim_buf_set_extmark = mark
+
+-- Gutter labels preserve the user's statuscolumn.
 vim.wo.statuscolumn = "%l|"
 ui.show(
   { { win = win, buf = buf, row = 1, col = 2, type = "line", label = "ab" } },
@@ -485,8 +565,9 @@ check(
   vim.deep_equal(windows({ scope = "window" }), { destination }),
   "single-window mode ignores excludes"
 )
+local invalid_exclude = { exclude = { true } } --[[@as any]]
 check(
-  not pcall(config.get, "search", { exclude = { true } }),
+  not pcall(config.get, "search", invalid_exclude),
   "invalid exclusion entries are rejected"
 )
 vim.cmd("close!")

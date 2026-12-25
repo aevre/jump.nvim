@@ -65,13 +65,21 @@
 ---@field backdrop? boolean Dim text in scope while the session is active.
 ---@field prompt? boolean Echo the live query or label prefix in the message area (off by default).
 ---@field preview? boolean Highlight the first currently selectable candidate.
----@field word_position? 'start'|'end' End means the last character, never an exclusive column.
----@field segment? fun(han_run: string): string[] Return a partition of the complete Han run.
----@field position? 'first'|'nonblank'|'middle'|integer Line target; numeric columns are 1-based character columns.
----@field include_empty? boolean Include whitespace-only Line targets.
----@field include_current? boolean Include the origin window's current line.
 ---@field multi_line? boolean Search other visible lines for Char targets.
 ---@field count? integer Select the Nth Char target without reading a label.
+
+---@class Jump.WordOptions : Jump.Options
+---@field position? 'start'|'end' Word target position; end means the last character.
+---@field pairs? string[] Empty two-character pairs to treat as Word targets, such as '()' or '""'.
+---@field segment? fun(han_run: string): string[] Return a partition of the complete Han run.
+
+---@class Jump.LineOptions : Jump.Options
+---@field position? 'first'|'nonblank'|'middle'|'end'|integer Line target; numeric columns are 1-based character columns.
+---@field label_position? 'gutter'|'left'|'right' Line label location; defaults to the number gutter.
+---@field include_empty? boolean Include whitespace-only Line targets.
+---@field include_current? boolean Include the origin window's current line.
+
+---@class Jump.SearchOptions : Jump.Options
 
 ---@class Jump.CharOptions : Jump.Options
 ---@field kind Jump.CharKey
@@ -80,13 +88,16 @@
 ---@field mode Jump.Mode Jump mode selected by the unified entry point.
 
 ---@class Jump.Config : Jump.Options
----@field search? Jump.Options
----@field word? Jump.Options
----@field line? Jump.Options
----@field char? Jump.Options
+---@field search? Jump.SearchOptions
+---@field word? Jump.WordOptions
+---@field line? Jump.LineOptions
+---@field char? Jump.CharOptions
 ---@field treesitter? Jump.Options
 
 ---@class Jump.ResolvedConfig : Jump.Options
+---@field position? 'start'|'end'|'range'|'first'|'nonblank'|'middle'|integer
+---@field label_position? 'gutter'|'left'|'right'
+---@field pairs? string[] Empty two-character pairs to treat as Word targets.
 ---@field jump Jump.MotionOptions
 ---@field input { default: string, case_sensitive: boolean }
 ---@field matcher { rank: table<Jump.MatchKind, number|false>, max_gap: integer, fuzzy: boolean, partial: boolean, segmented: boolean }

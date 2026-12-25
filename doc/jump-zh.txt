@@ -116,7 +116,7 @@ char、treesitter）、单次调用选项。
     match           自定义匹配器，见 |jump-zh-custom-matcher|。
     highlights      match、label、preview、selected、backdrop 高亮组。
 
-Word 可配 filter 和 word_position（'start' 或 'end'）。Line 可配 filter、
+Word 可配 filter 和 position（'start' 或 'end'）。Line 可配 filter、
 include_empty、include_current 和 position（'first'、'nonblank'、
 'middle'，或从 1 开始的字符列）。
 

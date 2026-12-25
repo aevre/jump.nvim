@@ -46,7 +46,7 @@ require('jump').setup({
     label_style = 'overlay',
     on_no_match = 'cancel',
   },
-  word = { word_position = 'start' },
+  word = { position = 'start' },
   line = { position = 'nonblank' },
 })
 ```
@@ -62,17 +62,18 @@ A first-key or prefilled miss never jumps. See the [configuration reference](doc
 
 ## 🚀 Usage
 
-| Mode        | How to select a target                                                                                                                                |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Search      | Type a query and press a label, or press `<CR>` for the first ranked result. If an added character leaves no matches, the session cancels by default. |
-| Word        | Press a label at an ASCII word or contiguous Han segment.                                                                                             |
-| Line        | Press a label in the number gutter. The destination column is independent of the label position.                                                      |
-| Char        | Type a character, then press a label or `<CR>` for the nearest target. A count selects the Nth target directly.                                       |
-| Tree-sitter | The picker selects the innermost named node immediately. Press `;` to expand, `,` to shrink, a label to select directly, or `<CR>` to confirm.        |
+| Mode        | How to select a target                                                                                                                                                                                               |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Search      | Type a query and press a label, or press `<CR>` for the first ranked result. If an added character leaves no matches, the session cancels by default.                                                                |
+| Word        | Press a label at an ASCII word or contiguous Han segment.                                                                                                                                                            |
+| Line        | Press a label in the number gutter by default; `label_position = 'left'` displays it at the line start; `'right'` aligns it to the window's right edge. The destination column is independent of the label position. |
+| Char        | Type a character, then press a label or `<CR>` for the nearest target. A count selects the Nth target directly.                                                                                                      |
+| Tree-sitter | The picker selects the innermost named node immediately. Press `;` to expand, `,` to shrink, a label to select directly, or `<CR>` to confirm.                                                                       |
 
 Press `<Esc>` to cancel. Search does not take over `/` or `?`.
 
 - **Search with too few labels:** Press `<Tab>` to freeze the query and label all shown matches. Press `<BS>` before typing a label to resume the query.
+- **Word targets:** Word follows the buffer's `iskeyword`; use `word = { pairs = { '()', '""' } }` to add empty pairs, and `position = 'end'` to land on their last character.
 - **Word and Line filters:** Pass `filter = true` or a nonempty `query`. Press `<CR>` to accept the filter before choosing a label.
 - **Char repeat:** `;` continues in the original direction, and `,` reverses it. Char scans visible, unfolded rows in the current window. Set `char = { multi_line = false }` to search only the current line.
 - **Tree-sitter labels:** Labels appear inline at node boundaries. Expanding and shrinking wrap at either end. Press `<Esc>` to restore the original cursor position or Visual selection.

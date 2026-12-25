@@ -48,8 +48,8 @@
 | 模式        | 选项                                                                                                                                                                            |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Search      | `label_style` 控制标签如何显示；`on_no_match` 控制追加字符后无匹配时的行为。                                                                                                    |
-| Word        | `filter = false` 直接显示标签，设为 `true` 先输入筛选条件。`word_position = 'start'` 或 `'end'` 分别落在首字符或末字符。                                                        |
-| Line        | `filter = false`；`position = 'nonblank'` 也可设为 `'first'`、`'middle'` 或从 1 开始的字符列。`include_empty = false` 跳过空白行；`include_current = true` 包含起始光标所在行。 |
+| Word        | `filter = false` 直接显示标签，设为 `true` 先输入筛选条件。`position = 'start'` 或 `'end'` 分别落在首字符或末字符；`pairs` 可增加 `()`、`""` 等空配对。 |
+| Line        | `filter = false`；`position = 'nonblank'` 也可设为 `'first'`、`'middle'`、`'end'` 或从 1 开始的字符列。`label_position = 'gutter'`（默认）、`'left'` 或 `'right'` 控制标签显示在行号栏、行首或窗口最右侧。 |
 | Char        | `multi_line = true` 扫描可见、未折叠的行，设为 `false` 则只查当前行。显式 `count` 或映射前的计数直接选择第 N 个目标。                                                           |
 | Tree-sitter | 标签选择支持 `labels`、`max_targets`、`prompt` 和 `highlights.label`，仅在当前缓冲区选择语法范围。                                                                              |
 

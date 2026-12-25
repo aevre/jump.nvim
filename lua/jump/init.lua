@@ -18,13 +18,13 @@ function M.search(opts)
   return session.run("search", config.get("search", opts))
 end
 
----@param opts? Jump.Options
+---@param opts? Jump.WordOptions
 ---@return Jump.Target?, string?
 function M.word(opts)
   return session.run("word", config.get("word", opts))
 end
 
----@param opts? Jump.Options
+---@param opts? Jump.LineOptions
 ---@return Jump.Target?, string?
 function M.line(opts)
   return session.run("line", config.get("line", opts))

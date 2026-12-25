@@ -57,10 +57,11 @@ local defaults = {
   },
   word = {
     backdrop = true,
-    word_position = "start",
+    position = "start",
   },
   line = {
     position = "nonblank",
+    label_position = "gutter",
     include_empty = false,
     include_current = true,
   },
@@ -209,18 +210,42 @@ function M.get(mode, opts)
 
   if
     mode == "line"
+    and config.label_position ~= "gutter"
+    and config.label_position ~= "right"
+    and config.label_position ~= "left"
+  then
+    error("invalid line label position", 2)
+  end
+
+  if
+    mode == "line"
     and not integer(config.position, 1, math.huge)
-    and not vim.tbl_contains({ "first", "nonblank", "middle" }, config.position)
+    and not vim.tbl_contains(
+      { "first", "nonblank", "middle", "end" },
+      config.position
+    )
   then
     error("invalid line position", 2)
   end
 
   if
     mode == "word"
-    and config.word_position ~= "start"
-    and config.word_position ~= "end"
+    and config.position ~= "start"
+    and config.position ~= "end"
   then
-    error("invalid word_position", 2)
+    error("invalid word position", 2)
+  end
+
+  if mode == "word" and config.pairs ~= nil then
+    if type(config.pairs) ~= "table" then
+      error("invalid word pairs", 2)
+    end
+
+    for _, pair in ipairs(config.pairs) do
+      if type(pair) ~= "string" or #vim.str_utf_pos(pair) ~= 2 then
+        error("invalid word pair", 2)
+      end
+    end
   end
 
   require("jump.core.label").validate(config.labels)

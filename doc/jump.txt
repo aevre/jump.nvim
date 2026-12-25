@@ -129,7 +129,7 @@ line, char, treesitter), per-call options. Common options:
     match           Custom matcher; see |jump-custom-matcher|.
     highlights      match, label, preview, selected, backdrop group names.
 
-Word: filter and word_position ('start' or 'end').
+Word: filter and position ('start' or 'end').
 Line: filter, include_empty, include_current, and position ('first',
 'nonblank', 'middle', or a 1-based character column).
 

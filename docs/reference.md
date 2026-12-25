@@ -48,8 +48,8 @@ The callback receives the text to match (a line or a Word segment), the query, a
 | Mode        | Options                                                                                                                                                                                                               |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Search      | `label_style` controls label placement. `on_no_match` controls what happens when an added character leaves no matches.                                                                                                |
-| Word        | `filter = false` starts with labels; `true` starts with query entry. `word_position = 'start'` or `'end'` lands on the first or last character.                                                                       |
-| Line        | `filter = false`; `position = 'nonblank'` can be `'first'`, `'middle'`, or a 1-based character column. `include_empty = false` skips whitespace-only lines; `include_current = true` includes the origin cursor line. |
+| Word        | `filter = false` starts with labels; `true` starts with query entry. `position = 'start'` or `'end'` lands on the first or last character; `pairs` adds empty pairs such as `()` or `""`. |
+| Line        | `filter = false`; `position = 'nonblank'` can be `'first'`, `'middle'`, `'end'`, or a 1-based character column. `label_position = 'gutter'` (default), `'left'`, or `'right'` controls label placement in the gutter, at the line start, or at the window's right edge. |
 | Char        | `multi_line = true` scans visible, unfolded rows. Set `false` for the current line only. An explicit `count` or a mapping count selects the Nth target directly.                                                      |
 | Tree-sitter | The picker uses `labels`, `max_targets`, `prompt`, and `highlights.label`. It selects ranges in the current buffer.                                                                                                   |
 
@@ -88,8 +88,8 @@ Pinyin schemes also accept literal text. Omit tones and use `v` for `ü` in full
 ### Selecting targets
 
 - **Search:** type a query, then a label or `<CR>` for the first ranked match. Keys that can extend the query are not offered as labels. If too few labels are available, press `<Tab>` to freeze the query and label all shown matches. Press `<BS>` before typing a label to resume the query. A preview does not move the cursor.
-- **Word:** ASCII letters, digits, and underscores form words; contiguous Han characters form separate runs. This is not dictionary segmentation. In filter mode, Word matches each segment; Line matches the whole line and offers at most one target per line per window. Press `<CR>` to accept a filter before choosing a label.
-- **Line:** labels use the number gutter even when line numbers are off. The original `'statuscolumn'` is restored when the session ends.
+- **Word:** Vim's current `iskeyword` defines non-Han keyword runs; contiguous Han characters form separate runs. Empty configured pairs such as `()` or `""` can also be targets. This is not dictionary segmentation. In filter mode, Word matches each segment; Line matches the whole line and offers at most one target per line per window. Press `<CR>` to accept a filter before choosing a label.
+- **Line:** labels use the number gutter by default. Set `label_position = 'left'` to display them at the line start, or `'right'` to align them to the window's right edge. The original `'statuscolumn'` is restored when the session ends.
 
 #### Char
 

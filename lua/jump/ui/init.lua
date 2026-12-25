@@ -57,6 +57,7 @@ local frame ---@type Jump.Frame?
 ---@param current Jump.Frame
 local function draw_backdrop(current, win, buf, top, bottom)
   local view = current.backdrop[win]
+
   if not view or view.buf ~= buf then
     return
   end
@@ -83,22 +84,31 @@ local function draw_node_labels(current, target, range, top, bottom)
   if not target.label then
     return
   end
+
   local sr, sc, er, ec = unpack(range)
+
   if ec == 0 then
     er = er - 1
     ec = #(api.nvim_buf_get_lines(target.buf, er, er + 1, false)[1] or "")
   end
+
   local opts = {
     ephemeral = true,
     virt_text = {
-      { target.label:sub(#current.prefix + 1), current.opts.highlights.label },
+      {
+        target.label:sub(#current.prefix + 1),
+        current.opts.highlights.label,
+      },
     },
+
     virt_text_pos = "inline",
     priority = priority + 2,
   }
+
   if sr >= top and sr <= bottom then
     api.nvim_buf_set_extmark(target.buf, ns, sr, sc, opts)
   end
+
   if er >= top and er <= bottom and (sr ~= er or sc ~= ec) then
     api.nvim_buf_set_extmark(target.buf, ns, er, ec, opts)
   end
@@ -122,16 +132,39 @@ local function draw_target(current, target)
   end
 
   local label = target.label
-  if not label or target.type == "line" then
+  if not label then
+    return
+  end
+
+  if target.type == "line" then
+    if current.opts.label_position == "gutter" then
+      return
+    end
+
+    api.nvim_buf_set_extmark(target.buf, ns, target.row, 0, {
+      ephemeral = true,
+      virt_text = {
+        { label:sub(#current.prefix + 1), groups.label },
+      },
+      virt_text_pos = current.opts.label_position == "right" and "right_align"
+        or "overlay",
+      priority = priority + 2,
+    })
     return
   end
 
   local search_match = target.type == "search" and match or nil
   local col = search_match and search_match.end_col or target.col
   local group = not search_match and preview and groups.preview or groups.label
+
   api.nvim_buf_set_extmark(target.buf, ns, target.row, col, {
     ephemeral = true,
-    virt_text = { { label:sub(#current.prefix + 1), group } },
+    virt_text = {
+      {
+        label:sub(#current.prefix + 1),
+        group,
+      },
+    },
     virt_text_pos = (target.type == "search" and current.opts.label_style)
       or "overlay",
     priority = priority + 2,
@@ -201,7 +234,7 @@ function M.show(targets, prefix, status, opts, backdrop)
       items[#items + 1] = target
       frame.windows[target.win] = items
 
-      if target.type == "line" then
+      if target.type == "line" and opts.label_position ~= "right" then
         local rows = line_labels[target.win] or {}
         rows[target.row + 1] = target
         line_labels[target.win] = rows

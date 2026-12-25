@@ -14,6 +14,11 @@ function M.line(text, position)
   end
 
   local cols = vim.str_utf_pos(text)
+
+  if position == "end" then
+    return (cols[#cols] or 1) - 1
+  end
+
   local index = type(position) == "number" and position
     or math.floor((#cols + 1) / 2)
 
