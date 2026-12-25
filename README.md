@@ -72,6 +72,7 @@ A first-key or prefilled miss never jumps. See the [configuration reference](doc
 
 Press `<Esc>` to cancel. Search does not take over `/` or `?`.
 
+- **Search with too few labels:** Press `<Tab>` to freeze the query and label all shown matches. Press `<BS>` before typing a label to resume the query.
 - **Word and Line filters:** Pass `filter = true` or a nonempty `query`. Press `<CR>` to accept the filter before choosing a label.
 - **Char repeat:** `;` continues in the original direction, and `,` reverses it. Char scans visible, unfolded rows in the current window. Set `char = { multi_line = false }` to search only the current line.
 - **Tree-sitter labels:** Labels appear inline at node boundaries. Expanding and shrinking wrap at either end. Press `<Esc>` to restore the original cursor position or Visual selection.

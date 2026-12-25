@@ -123,7 +123,8 @@ local function query_loop(mode, opts)
       labeled = targets
     end
 
-    ui.show(targets, "", status .. "  " .. query, opts, backdrop)
+    local hint = search and count > 0 and "  <Tab>: labels" or ""
+    ui.show(targets, "", status .. "  " .. query .. hint, opts, backdrop)
     local key, raw = read_key()
 
     if not key then
@@ -135,13 +136,17 @@ local function query_loop(mode, opts)
     if is_backspace(key) then
       local cols = vim.str_utf_pos(query)
       next_query = query:sub(1, (cols[#cols] or 1) - 1)
-    elseif key == "<cr>" then
-      if search then
-        return targets[1], query
-      end
-
+    elseif key == "<cr>" and search then
+      return targets[1], query
+    elseif (key == "<tab>" and search) or (key == "<cr>" and not search) then
       if #targets > 0 then
-        local target, back = choose(targets, opts, "Label", true, backdrop)
+        local pick = search and vim.deepcopy(targets) or targets
+
+        if search then
+          label.assign(pick, opts.labels)
+        end
+
+        local target, back = choose(pick, opts, "Label", true, backdrop, search)
         if not back then
           return target, query
         end

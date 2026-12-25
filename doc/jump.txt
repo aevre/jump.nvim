@@ -41,8 +41,9 @@ Usage                                                             *jump-usage*
 
 :JumpSearch                                                       *:JumpSearch*
     Type a query and then a displayed single-key label. No Enter is needed.
-    Keys that continue the query are not used as labels. <CR> jumps to
-    the first ranked result.
+    Keys that continue the query are not used as labels. Press <Tab> to
+    freeze the query and label all shown matches, then <BS> to resume typing.
+    <CR> jumps to the first ranked result.
 
     If an added character leaves no matches, see on_no_match:
       'cancel'  End the session without moving the cursor (default).

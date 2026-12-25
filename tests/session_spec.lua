@@ -116,6 +116,21 @@ check(
   "a matching query extension must take priority over a live label"
 )
 jump.setup()
+buffer({ "origin", "abcdef", "abcdxx" })
+local fuzzy_search = {
+  labels = "xy",
+  input = { default = "xiaohe" },
+  matcher = { fuzzy = true, segmented = true },
+  jump = { register = true },
+}
+vim.cmd.normal({ args = { "v" }, bang = true })
+local picked = run("search", "ab<Tab><BS>z<Tab>y", fuzzy_search)
+check(picked and picked.row == 2, "Tab labels include the second fuzzy target")
+check(vim.fn.getreg("/") == "\\c\\Vabz", "Backspace resumes the fuzzy query")
+check(vim.fn.mode() == "v" and vim.fn.getpos("v")[2] == 1)
+vim.cmd.normal({ args = { vim.keycode("<Esc>") }, bang = true })
+check(not run("search", "ab<Tab><Esc>", fuzzy_search), "Tab picker cancels")
+check(run("search", "ab<CR>", fuzzy_search), "Enter still jumps directly")
 buffer({ "axaxax" })
 local char_target = run("char", "x<CR>", { kind = "f" })
 check(

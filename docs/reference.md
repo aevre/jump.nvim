@@ -87,7 +87,7 @@ Pinyin schemes also accept literal text. Omit tones and use `v` for `ü` in full
 
 ### Selecting targets
 
-- **Search:** type a query, then a label or `<CR>` for the first ranked match. Keys that can extend the query are not offered as labels. Narrow the query if too few keys are available. A preview does not move the cursor.
+- **Search:** type a query, then a label or `<CR>` for the first ranked match. Keys that can extend the query are not offered as labels. If too few labels are available, press `<Tab>` to freeze the query and label all shown matches. Press `<BS>` before typing a label to resume the query. A preview does not move the cursor.
 - **Word:** ASCII letters, digits, and underscores form words; contiguous Han characters form separate runs. This is not dictionary segmentation. In filter mode, Word matches each segment; Line matches the whole line and offers at most one target per line per window. Press `<CR>` to accept a filter before choosing a label.
 - **Line:** labels use the number gutter even when line numbers are off. The original `'statuscolumn'` is restored when the session ends.
 
