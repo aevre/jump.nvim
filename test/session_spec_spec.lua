@@ -1,0 +1,15 @@
+local t = require("test.testutil")
+local n = require("test.functional.testnvim")()
+
+t.describe("jump.nvim", function()
+  t.before_each(function()
+    n.clear()
+    n.exec_lua(function()
+      vim.opt.runtimepath:append(vim.fn.getcwd())
+    end)
+  end)
+
+  t.it("session_spec", function()
+    n.exec_lua([[dofile(vim.fn.getcwd() .. "/tests/session_spec.lua")]])
+  end)
+end)
