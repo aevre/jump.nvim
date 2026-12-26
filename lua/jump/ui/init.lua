@@ -101,8 +101,8 @@ local function draw_node_labels(current, target, range, top, bottom)
       },
     },
 
-    virt_text_pos = "inline",
-    priority = priority + 2,
+    virt_text_pos = "overlay",
+    priority = 1001,
   }
 
   if sr >= top and sr <= bottom then
