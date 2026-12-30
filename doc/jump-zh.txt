@@ -107,7 +107,7 @@ char、treesitter）、单次调用选项。
     max_query_bytes 查询长度上限，默认 64 字节。
     preview         高亮首选候选，默认开启。
     prompt          将输入回显到消息区，默认关闭。
-    backdrop        压暗文字，Search 和 Word 默认开启；可用
+    backdrop        压暗文字，Search、Word 和 Char 默认开启；可用
                     highlights.backdrop 替换默认的 JumpBackdrop。
     jump            跳转行为，见 |jump-zh-motion|。
     query           预填查询；对 Word 和 Line 会启动筛选。
@@ -177,10 +177,13 @@ Char 和 Tree-sitter                                               *jump-zh-char
     end
     vim.keymap.set({ 'n', 'x' }, 'S', jump.treesitter_pick)
 <
-Char 区分大小写。按标签选目标，或按 <CR> 跳到最近处。带计数时直接跳
-第 N 个。默认查找当前窗口的可见、未折叠行；setup() 中设置
-char.multi_line = false 可限制为当前行。; 和 , 分别沿原方向和反方向
-重复上次成功的 Char 查找。
+Char 区分大小写，默认查找当前缓冲区全文。设 char.multi_line = false
+可限制为当前行。输入字符后直接跳转，带计数时跳到第 N 个。设
+char.jump_labels = true 可在首次跳转后显示其他可见匹配的标签；<CR>
+确认当前落点。带计数或录制、执行宏时不显示标签。
+连跳时，同组小写键或 ; 沿首次查找方向继续，大写键或 , 反向。
+默认到头不循环；满足条件的反向查找可以开启环绕。匹配高亮和压暗在
+跳转后保留，按 <Esc> 关闭显示。
 
 treesitter_pick() 立即选中最内层节点，在各候选范围的两端显示行内标签。
 
@@ -201,7 +204,7 @@ Char 和 Tree-sitter 只映射到普通和 Visual 模式，不用于操作符等
     highlights.match       Search
     highlights.label       IncSearch；Search 使用 JumpSearchLabel
     highlights.preview     Visual；Search 使用 IncSearch
-    highlights.backdrop    JumpBackdrop；Search 和 Word 默认开启
+    highlights.backdrop    JumpBackdrop；Search、Word 和 Char 默认开启
 
 JumpSearchLabel 默认使用粉色背景和深色粗体。JumpBackdrop 将 Comment 的
 前景色向背景色混合 25%。可用 |nvim_set_hl()| 定义高亮组，或在 setup() 中

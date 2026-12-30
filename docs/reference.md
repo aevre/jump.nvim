@@ -21,12 +21,12 @@ Options merge from lowest to highest precedence: built-in defaults → top-level
 | `scope`                              | `'windows'` for Search; `'window'` otherwise  | Scan visible rows in the current window or eligible splits in the current tab. Char always uses the current window.                                                                                                                |
 | `exclude`                            | `notify`, `cmp_menu`, `noice`, `flash_prompt` | Exact filetypes or `function(win)` predicates for multi-window scope, including the origin. A custom list replaces the defaults; `{}` clears them. Other windows must still be focusable, non-floating splits with normal buffers. |
 | `direction`                          | `'both'`                                      | Use `'forward'` or `'backward'` relative to each window's cursor in Search, Word, and Line.                                                                                                                                        |
-| `range`                              | `nil`                                         | Restrict visible rows to `{ first, last }`, inclusive and 1-based.                                                                                                                                                                 |
+| `range`                              | `nil`                                         | Restrict rows to `{ first, last }`, inclusive and 1-based.                                                                                                                                                                 |
 | `labels`                             | `'asdfghjklqwertyuiopzxcvbnm'`                | Unique ASCII letters or digits, preferred keys first.                                                                                                                                                                              |
 | `max_targets`                        | `300`                                         | Limit the displayed candidate list.                                                                                                                                                                                                |
 | `max_line_bytes` / `max_query_bytes` | `2048` / `64`                                 | Limit text passed to the matcher and the query length, in bytes.                                                                                                                                                                   |
 | `preview`                            | `true`                                        | Highlight the first ranked candidate in Search, Word, Line, and Char. The Tree-sitter picker uses the actual Visual selection instead.                                                                                             |
-| `backdrop`                           | Search and Word                               | Dim surrounding text in scope. See [Highlights](#highlights).                                                                                                                                                                      |
+| `backdrop`                           | Search, Word, and Char                        | Dim surrounding text. Before Char reads a character, dim the visible area in the motion direction. See [Highlights](#highlights).                                                                                                                                                                      |
 | `prompt`                             | `false`                                       | Show the live query or label prefix in the message area.                                                                                                                                                                           |
 | `query`                              | `nil`                                         | Prefill Search or start Word/Line with a filter.                                                                                                                                                                                   |
 | `highlights` / `jump`                | See below                                     | Customize highlight groups and jump behavior.                                                                                                                                                                                      |
@@ -50,7 +50,7 @@ The callback receives the text to match (a line or a Word segment), the query, a
 | Search      | `label_style` controls label placement. `on_no_match` controls what happens when an added character leaves no matches.                                                                                                |
 | Word        | `filter = false` starts with labels; `true` starts with query entry. `position = 'start'` or `'end'` lands on the first or last character; `pairs` adds empty pairs such as `()` or `""`. |
 | Line        | `filter = false`; `position = 'nonblank'` can be `'first'`, `'middle'`, `'end'`, or a 1-based character column. `label_position = 'gutter'` (default), `'left'`, or `'right'` controls label placement in the gutter, at the line start, or at the window's right edge. |
-| Char        | `multi_line = true` scans visible, unfolded rows. Set `false` for the current line only. An explicit `count` or a mapping count selects the Nth target directly.                                                      |
+| Char        | `multi_line = true` searches the current buffer. Set `false` for the current line only. An explicit `count` or a mapping count selects the Nth target directly.                                                      |
 | Tree-sitter | The picker uses `labels`, `max_targets`, `prompt`, and `highlights.label`. It selects ranges in the current buffer.                                                                                                   |
 
 #### Search labels and failed queries
@@ -97,7 +97,10 @@ Char matching is literal and case-sensitive.
 
 - `f` / `F`: Find the character forward or backward and land on it.
 - `t` / `T`: Stop just before the forward match or just after the backward match.
-- `;` / `,`: Repeat the last successful Char lookup in its original or opposite direction.
+- `char.jump_labels = true`: Jump first, then label other visible matches. `<CR>` accepts the current landing. Counts and macro recording or playback disable labels.
+- While the lookup is visible, the lowercase key in the same motion family or `;` continues in the original direction; uppercase or `,` reverses. For example, after `Fx`, `f` continues backward and `F` moves forward.
+- Char starts without wrapping. A reverse action can enable wrapping when the match checked by that action crosses the position before the action.
+- Visible matches and the backdrop stay highlighted after the jump. `<Esc>` dismisses them and keeps the current landing.
 
 #### Tree-sitter
 
@@ -169,7 +172,7 @@ This sample maps `abwc` to `中文` and `dd` to `爱`. For a complete layout, su
 | `highlights.match`    | `Search`                                   | Matched text.                                 |
 | `highlights.label`    | `IncSearch`; Search uses `JumpSearchLabel` | Target labels.                                |
 | `highlights.preview`  | `Visual`; Search uses `IncSearch`          | First ranked candidate.                       |
-| `highlights.backdrop` | `JumpBackdrop`                             | Surrounding text, enabled in Search and Word. |
+| `highlights.backdrop` | `JumpBackdrop`                             | Surrounding text, enabled in Search, Word, and Char. |
 
 `JumpSearchLabel` uses bold dark text on a pink background by default. `JumpBackdrop` blends the `Comment` foreground 25% toward the background. Define custom groups with `vim.api.nvim_set_hl()` or change the group names via `highlights`. Tree-sitter ranges are shown using Neovim's Visual selection.
 

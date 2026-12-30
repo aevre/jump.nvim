@@ -26,7 +26,7 @@
 | `max_targets`                        | `300`                                         | 限制显示的候选数。                                                                                                                                           |
 | `max_line_bytes` / `max_query_bytes` | `2048` / `64`                                 | 限制送入匹配器的文本长度和查询长度，单位为字节。                                                                                                             |
 | `preview`                            | `true`                                        | 高亮 Search、Word、Line 和 Char 的首选候选。Tree-sitter 标签选择使用实际的 Visual 选区。                                                                     |
-| `backdrop`                           | Search 和 Word 开启                           | 压暗范围内的周围文字，见[高亮](#高亮)。                                                                                                                      |
+| `backdrop`                           | Search、Word 和 Char 开启                     | 压暗周围文字。Char 在读取字符前压暗对应方向的可见区域。见[高亮](#高亮)。                                                                                                                      |
 | `prompt`                             | `false`                                       | 在消息区显示当前查询或标签前缀。                                                                                                                             |
 | `query`                              | `nil`                                         | 预填 Search 查询，或让 Word/Line 直接进入筛选。                                                                                                              |
 | `highlights` / `jump`                | 见下文                                        | 自定义高亮组和跳转行为。                                                                                                                                     |
@@ -50,7 +50,7 @@
 | Search      | `label_style` 控制标签如何显示；`on_no_match` 控制追加字符后无匹配时的行为。                                                                                                    |
 | Word        | `filter = false` 直接显示标签，设为 `true` 先输入筛选条件。`position = 'start'` 或 `'end'` 分别落在首字符或末字符；`pairs` 可增加 `()`、`""` 等空配对。 |
 | Line        | `filter = false`；`position = 'nonblank'` 也可设为 `'first'`、`'middle'`、`'end'` 或从 1 开始的字符列。`label_position = 'gutter'`（默认）、`'left'` 或 `'right'` 控制标签显示在行号栏、行首或窗口最右侧。 |
-| Char        | `multi_line = true` 扫描可见、未折叠的行，设为 `false` 则只查当前行。显式 `count` 或映射前的计数直接选择第 N 个目标。                                                           |
+| Char        | `multi_line = true` 查找当前缓冲区全文，设为 `false` 则只查当前行。显式 `count` 或映射前的计数直接选择第 N 个目标。                                                           |
 | Tree-sitter | 标签选择支持 `labels`、`max_targets`、`prompt` 和 `highlights.label`，仅在当前缓冲区选择语法范围。                                                                              |
 
 #### Search 标签与无匹配处理
@@ -97,7 +97,10 @@ Char 区分大小写，不使用拼音。
 
 - `f` / `F`：向前或向后查找，落在匹配字符上。
 - `t` / `T`：分别停在前向匹配的前一格、后向匹配的后一格。
-- `;` / `,`：沿上次成功查找的原方向或反方向继续。
+- `char.jump_labels = true`：先跳，再给其他可见匹配加标签。`<CR>` 确认当前落点；带计数或录制、执行宏时不显示标签。
+- 查找状态可见时，同组小写键或 `;` 沿首次方向继续，同组大写键或 `,` 反向。例如 `Fx` 向后查找后，`f` 继续向后，`F` 向前。
+- 默认到头不循环。反向查找后，若检查到匹配跨过反向动作前的位置，则开启环绕。
+- 跳转后保留可见匹配高亮和压暗。按 `<Esc>` 关闭显示，保留当前落点。
 
 #### Tree-sitter
 
@@ -169,7 +172,7 @@ jump.setup({ input = { default = 'my_shuangpin' } })
 | `highlights.match`    | `Search`                                   | 匹配文本。                               |
 | `highlights.label`    | `IncSearch`；Search 使用 `JumpSearchLabel` | 目标标签。                               |
 | `highlights.preview`  | `Visual`；Search 使用 `IncSearch`          | 首选候选。                               |
-| `highlights.backdrop` | `JumpBackdrop`                             | 周围文字，默认在 Search 和 Word 中开启。 |
+| `highlights.backdrop` | `JumpBackdrop`                             | 周围文字，默认在 Search、Word 和 Char 中开启。 |
 
 `JumpSearchLabel` 默认使用粉色背景和深色粗体。`JumpBackdrop` 将 `Comment` 的前景色向背景色混合 25%。可用 `vim.api.nvim_set_hl()` 定义高亮组，或在 `highlights` 中修改组名。Tree-sitter 范围使用 Neovim 的 Visual 选区显示。
 

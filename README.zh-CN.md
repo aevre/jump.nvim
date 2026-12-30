@@ -75,7 +75,7 @@ require('jump').setup({
 - **Search 标签太少时**：按 `<Tab>` 锁定查询，为显示的匹配分配标签；未输入标签时按 `<BS>` 可返回继续输入。
 - **Word 目标**：Word 遵循当前缓冲区的 `iskeyword`；可用 `word = { pairs = { '()', '""' } }` 增加空配对，并用 `position = 'end'` 落到目标末字符。
 - **Word 和 Line 筛选**：传入 `filter = true` 或非空 `query`。按 `<CR>` 确认筛选后再选标签。
-- **Char 重复查找**：`;` 沿上次成功查找的原方向继续，`,` 反向继续。默认扫描当前窗口可见、未折叠的行。用 `char = { multi_line = false }` 可限制到当前行。
+- **Char 标签和重复查找**：默认在当前缓冲区全文查找，输入字符后直接跳转。设 `char.jump_labels = true` 可在首次跳转后显示可见匹配的标签。连跳时，小写沿首次查找方向继续，大写反向；`multi_line = false` 则只查当前行。
 - **Tree-sitter 标签选择**：标签显示在节点边界。扩大和缩小选区都可循环。按 `<Esc>` 恢复原光标位置或 Visual 选区。
 
 Char 和 Tree-sitter 可映射到普通与 Visual 模式（`n` 和 `x`），不用于操作符等待模式。

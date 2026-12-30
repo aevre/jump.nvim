@@ -66,6 +66,7 @@
 ---@field prompt? boolean Echo the live query or label prefix in the message area (off by default).
 ---@field preview? boolean Highlight the first currently selectable candidate.
 ---@field multi_line? boolean Search other visible lines for Char targets.
+---@field jump_labels? boolean Show labels after the first Char jump; defaults to false.
 ---@field count? integer Select the Nth Char target without reading a label.
 
 ---@class Jump.WordOptions : Jump.Options
@@ -134,6 +135,8 @@
 ---@field col integer Cursor byte column.
 ---@field first integer First visible row, zero-based.
 ---@field last integer Exclusive end row.
+---@field first_col? integer First backdrop byte column on the cursor row.
+---@field last_col? integer Exclusive backdrop byte column on the cursor row.
 ---@field skip table<integer, boolean> Folded rows.
 ---@field lines string[]
 ---@field tick integer

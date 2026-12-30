@@ -63,13 +63,16 @@ local function draw_backdrop(current, win, buf, top, bottom)
   end
 
   for row = math.max(top, view.first), math.min(bottom, view.last - 1) do
-    if not view.skip[row] then
-      api.nvim_buf_set_extmark(buf, ns, row, 0, {
+    local first_col = row == view.row and view.first_col or 0
+    local last_col = row == view.row and view.last_col or nil
+
+    if not view.skip[row] and (not last_col or first_col < last_col) then
+      api.nvim_buf_set_extmark(buf, ns, row, first_col, {
         ephemeral = true,
-        end_row = row + 1,
-        end_col = 0,
+        end_row = last_col and row or row + 1,
+        end_col = last_col or 0,
         hl_group = current.opts.highlights.backdrop,
-        hl_eol = true,
+        hl_eol = last_col == nil,
         priority = priority,
         strict = false,
       })
@@ -125,7 +128,8 @@ local function draw_target(current, target)
     api.nvim_buf_set_extmark(target.buf, ns, target.row, match.col, {
       ephemeral = true,
       end_col = match.end_col,
-      hl_group = target.type == "search" and preview and groups.preview
+      hl_group = (target.type == "search" and preview and groups.preview)
+        or (target.type == "char" and preview and groups.selected)
         or groups.match,
       priority = priority + 1,
     })
@@ -155,7 +159,10 @@ local function draw_target(current, target)
 
   local search_match = target.type == "search" and match or nil
   local col = search_match and search_match.end_col or target.col
-  local group = not search_match and preview and groups.preview or groups.label
+  local group = not search_match
+      and preview
+      and (target.type == "char" and groups.selected or groups.preview)
+    or groups.label
 
   api.nvim_buf_set_extmark(target.buf, ns, target.row, col, {
     ephemeral = true,

@@ -43,6 +43,8 @@ local defaults = {
   char = {
     scope = "window",
     multi_line = true,
+    jump_labels = false,
+    backdrop = true,
   },
   treesitter = {},
   search = {
@@ -121,6 +123,10 @@ function M.get(mode, opts)
     and config.on_no_match ~= "jump"
   then
     error("invalid on_no_match", 2)
+  end
+
+  if mode == "char" and type(config.jump_labels) ~= "boolean" then
+    error("invalid Char jump_labels", 2)
   end
 
   if

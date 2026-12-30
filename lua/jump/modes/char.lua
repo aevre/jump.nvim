@@ -1,72 +1,162 @@
+local api = vim.api
 local M = {}
 
--- Scan in motion order so counts and repeat use the same ordering as labels.
----@param view Jump.View
 ---@param needle string
 ---@param kind Jump.CharKind
----@param repeating boolean
----@param limit integer
----@return Jump.Target[]
-function M.targets(view, needle, kind, repeating, limit)
-  local targets = {}
-  local forward = kind == "f" or kind == "t"
-  local till = kind == "t" or kind == "T"
-  local step = forward and 1 or -1
-  local first = forward and math.max(view.row, view.first)
-    or math.min(view.row, view.last - 1)
-  local last = forward and view.last - 1 or view.first
+---@return string
+function M.pattern(needle, kind)
+  local literal = "\\C\\V" .. vim.fn.escape(needle, "\\")
 
-  local function scan_row(row)
-    if view.skip[row] then
-      return
-    end
+  if kind == "t" then
+    return "\\m.\\ze" .. literal
+  elseif kind == "T" then
+    return literal .. "\\zs\\m."
+  end
 
-    local text = view.lines[row - view.first + 1]
-    local cols = vim.str_utf_pos(text)
-    local cursor = row == view.row and view.col or nil
-    local start = forward and 1 or #cols
+  return literal
+end
 
-    for i = start, forward and #cols or 1, step do
-      local col = cols[i] - 1
-      local ending = (cols[i + 1] or #text + 1) - 1
-      local land = cols[i - (till and step or 0)]
+---@param view Jump.View
+---@param pattern string
+---@param opts Jump.ResolvedConfig
+---@param forward boolean
+---@param count integer
+---@param wrap boolean
+---@param current boolean
+---@return Jump.Target?
+function M.find(view, pattern, opts, forward, count, wrap, current)
+  local first, last = 1, api.nvim_buf_line_count(view.buf)
 
-      if
-        land
-        and (not cursor or (col - cursor) * step > 0)
-        and (not repeating or land - 1 ~= cursor)
-        and text:sub(col + 1, ending) == needle
-      then
-        targets[#targets + 1] = {
-          win = view.win,
-          buf = view.buf,
-          row = row,
-          col = land - 1,
-          type = "char",
-          match = {
-            col = col,
-            end_col = ending,
-            kind = "exact",
-            score = 0,
-            scheme = "literal",
-          },
-        }
+  if opts.range then
+    first, last = opts.range[1], math.min(last, opts.range[2])
+  end
+
+  if opts.multi_line == false then
+    first, last = math.max(first, view.row + 1), math.min(last, view.row + 1)
+  end
+
+  if first > last then
+    return nil
+  end
+
+  local saved = vim.fn.winsaveview()
+  local direction = forward and "" or "b"
+  local row, col = 0, 0
+
+  local ok, err = pcall(function()
+    for i = 1, count do
+      row, col = unpack(
+        vim.fn.searchpos(
+          pattern,
+          direction .. "W" .. (i == 1 and current and "c" or ""),
+          forward and last or first
+        )
+      )
+      if wrap and (row < first or row > last) then
+        local edge = forward and first or last
+        local text = api.nvim_buf_get_lines(view.buf, edge - 1, edge, false)[1]
+          or ""
+        local cols = vim.str_utf_pos(text)
+        api.nvim_win_set_cursor(
+          view.win,
+          { edge, forward and 0 or (cols[#cols] or 1) - 1 }
+        )
+        row, col = unpack(
+          vim.fn.searchpos(
+            pattern,
+            direction .. "Wc",
+            forward and last or first
+          )
+        )
       end
 
-      if #targets == limit then
+      if row < first or row > last then
         return
       end
     end
+  end)
+
+  vim.fn.winrestview(saved)
+
+  if not ok then
+    error(err, 0)
   end
 
-  for row = first, last, step do
-    scan_row(row)
-    if #targets == limit then
-      break
+  if row < first or row > last then
+    return nil
+  end
+
+  local text = api.nvim_buf_get_lines(view.buf, row - 1, row, false)[1]
+
+  return M.target(view, text, row - 1, col - 1)
+end
+
+---@param view Jump.View
+---@param text string
+---@param row integer
+---@param col integer
+---@return Jump.Target
+function M.target(view, text, row, col)
+  return {
+    win = view.win,
+    buf = view.buf,
+    row = row,
+    col = col,
+    type = "char",
+    match = {
+      col = col,
+      end_col = col + 1 + vim.str_utf_end(text, col + 1),
+      kind = "exact",
+      score = 0,
+      scheme = "literal",
+    },
+  }
+end
+
+---@param view Jump.View
+---@param needle string
+---@param kind Jump.CharKind
+---@param selected Jump.Target
+---@param limit integer
+---@return Jump.Target[]
+function M.visible(view, needle, kind, selected, limit)
+  local hits = {}
+
+  for i, text in ipairs(view.lines) do
+    local row = view.first + i - 1
+
+    if not view.skip[row] then
+      local start = 1
+
+      while #hits < limit - 1 do
+        local first, last = text:find(needle, start, true)
+
+        if not first or not last then
+          break
+        end
+
+        start = last + 1
+        local col = first - 1
+
+        if kind == "t" then
+          col = first > 1 and first - 2 + vim.str_utf_start(text, first - 1)
+            or -1
+        elseif kind == "T" then
+          col = last
+        end
+
+        if
+          col >= 0
+          and col < #text
+          and (row ~= selected.row or col ~= selected.col)
+        then
+          hits[#hits + 1] = M.target(view, text, row, col)
+        end
+      end
     end
   end
 
-  return targets
+  return hits
 end
 
 return M

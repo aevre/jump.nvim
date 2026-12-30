@@ -5,6 +5,18 @@ local motion = require("jump.core.motion")
 local ui = require("jump.ui")
 local M = {}
 local active = false
+local char_visible = false
+
+local function clear_char()
+  if char_visible then
+    char_visible = false
+    ui.clear()
+
+    return true
+  end
+
+  return false
+end
 
 local function read_key()
   local ok, raw = pcall(vim.fn.getcharstr)
@@ -190,6 +202,7 @@ function M.run(mode, opts)
     return nil, "jump.nvim: a session is already active"
   end
 
+  clear_char()
   active = true
   local ok, result, query = xpcall(function()
     if mode == "search" or opts.filter or (opts.query and opts.query ~= "") then
@@ -226,8 +239,69 @@ function M.run(mode, opts)
   end
 end
 
-local last_char ---@type { kind: Jump.CharKind, needle: string }?
-local opposite = { f = "F", F = "f", t = "T", T = "t" } ---@type table<Jump.CharKind, Jump.CharKind>
+---@type { kind: Jump.CharKind, needle: string, win: integer, buf: integer, tick: integer, row: integer, col: integer, mode: string, wrap: boolean }?
+local last_char
+
+local function at_char_landing()
+  local previous = last_char
+  local api = vim.api
+
+  if
+    not previous
+    or api.nvim_get_current_win() ~= previous.win
+    or api.nvim_get_current_buf() ~= previous.buf
+    or api.nvim_buf_get_changedtick(previous.buf) ~= previous.tick
+    or vim.fn.mode(true) ~= previous.mode
+  then
+    return false
+  end
+
+  local cursor = api.nvim_win_get_cursor(previous.win)
+
+  return cursor[1] == previous.row and cursor[2] == previous.col
+end
+
+local char_group =
+  vim.api.nvim_create_augroup("jump.nvim.char", { clear = true })
+
+vim.api.nvim_create_autocmd({ "CursorMoved", "ModeChanged", "TextChanged" }, {
+  group = char_group,
+  callback = function()
+    if char_visible and not at_char_landing() then
+      clear_char()
+    end
+  end,
+})
+
+vim.api.nvim_create_autocmd({ "WinLeave", "BufLeave", "InsertEnter" }, {
+  group = char_group,
+  callback = function()
+    clear_char()
+  end,
+})
+
+vim.on_key(function(key)
+  if key == vim.keycode("<Esc>") and char_visible then
+    -- Redraw outside the input callback.
+    local previous = last_char
+    vim.schedule(function()
+      if not active and last_char == previous then
+        clear_char()
+      end
+    end)
+  end
+end, vim.api.nvim_create_namespace("jump.nvim.char"))
+
+local function scan_opts(opts, row)
+  local scan = vim.tbl_extend("force", opts, { scope = "window" })
+
+  if opts.multi_line == false then
+    local range = opts.range or { row, row }
+    scan.range = { math.max(row, range[1]), math.min(row, range[2]) }
+  end
+
+  return scan
+end
 
 ---@param kind Jump.CharKey
 ---@param opts Jump.ResolvedConfig
@@ -241,98 +315,231 @@ function M.char(kind, opts)
   end
 
   local api = vim.api
+  local char = require("jump.modes.char")
+  local collect = require("jump.core.collect")
   local count = opts.count or (vim.v.count > 0 and vim.v.count or nil)
-  local repeating = kind == ";" or kind == ","
   local previous = last_char
-  local origin, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
-
-  active = true
-  local view, needle
-  local motion_kind ---@type Jump.CharKind
-  local ok, target = xpcall(function()
-    if kind == ";" or kind == "," then
-      if not previous then
-        return nil
-      end
-      needle = previous.needle
-      motion_kind = kind == "," and opposite[previous.kind] or previous.kind
-    else
-      local key, raw = read_key()
-      if not key or not raw or not is_query_key(key, raw) then
-        return nil
-      end
-      ---@cast kind Jump.CharKind
-      needle, motion_kind = raw, kind
-    end
-
-    if
-      api.nvim_get_current_win() ~= origin
-      or api.nvim_get_current_buf() ~= buf
-    then
-      return nil
-    end
-
-    local scan = vim.tbl_extend("force", opts, { scope = "window" })
-
-    if opts.multi_line == false then
-      local row = api.nvim_win_get_cursor(0)[1]
-      scan.range = { row, row }
-    end
-
-    view = require("jump.core.collect").views(scan)[1]
-
-    local targets = require("jump.modes.char").targets(
-      view,
-      needle,
-      motion_kind,
-      repeating,
-      count or (repeating and 1 or opts.max_targets)
+  local continuing = char_visible and at_char_landing()
+  local macro = vim.fn.reg_executing() ~= ""
+  local repeating = kind == ";"
+    or kind == ","
+    or (
+      continuing
+      and previous
+      and not macro
+      and kind:lower() == previous.kind:lower()
     )
 
-    if count or repeating then
-      return targets[count or 1]
-    end
-
-    label.assign(targets, opts.labels)
-
-    local selected = choose(
-      targets,
-      opts,
-      "Char " .. motion_kind .. needle,
-      false,
-      opts.backdrop and { view } or nil,
-      true
-    )
-
-    return selected
-  end, debug.traceback)
-
-  active = false
-
-  ui.clear()
-
-  if not ok then
-    error(target, 0)
-  end
-
-  if
-    not target
-    or not view
-    or api.nvim_get_current_win() ~= view.win
-    or api.nvim_get_current_buf() ~= view.buf
-    or api.nvim_buf_get_changedtick(view.buf) ~= view.tick
-  then
+  if repeating and not previous then
     return nil
   end
 
-  if opts.jump.jumplist and target.row ~= view.row then
-    vim.cmd.normal({ args = { "m'" }, bang = true })
+  if not repeating or not continuing then
+    clear_char()
   end
 
-  api.nvim_win_set_cursor(view.win, { target.row + 1, target.col })
+  local cursor = api.nvim_win_get_cursor(0)
+  local scan = scan_opts(opts, cursor[1])
+  local view = collect.views(scan)[1]
+  local motion_kind = repeating and previous and previous.kind or kind
+  ---@cast motion_kind Jump.CharKind
+  local needle = repeating and previous and previous.needle or nil
+  local wrap = repeating and continuing and previous ~= nil and previous.wrap
+  local dismissed = false
+  local forward = motion_kind == "f" or motion_kind == "t"
+  local alphabet = opts.labels:gsub(
+    "[hjkliardc" .. motion_kind:lower() .. motion_kind:upper() .. "]",
+    ""
+  )
 
-  if not repeating then
-    last_char = { kind = motion_kind, needle = needle }
+  local picking = not repeating
+    and opts.jump_labels
+    and not count
+    and not macro
+    and vim.fn.reg_recording() == ""
+
+  local function valid()
+    return api.nvim_get_current_win() == view.win
+      and api.nvim_get_current_buf() == view.buf
+      and api.nvim_buf_get_changedtick(view.buf) == view.tick
+  end
+
+  local function reverse(key)
+    return key == "," or key == motion_kind:upper()
+  end
+
+  local function land(target)
+    local row, col = unpack(api.nvim_win_get_cursor(view.win))
+
+    if opts.jump.jumplist and target.row + 1 ~= row then
+      vim.cmd.normal({ args = { "m'" }, bang = true })
+    end
+
+    if target.row + 1 ~= row or target.col ~= col then
+      api.nvim_win_set_cursor(view.win, { target.row + 1, target.col })
+      if vim.fn.foldclosed(target.row + 1) ~= -1 then
+        vim.cmd.normal({ args = { "zv" }, bang = true })
+      end
+    end
+  end
+
+  local function paint(target, text, prefix)
+    local display = collect.views(scan)[1]
+    local hits =
+      char.visible(display, text, motion_kind, target, opts.max_targets)
+
+    if picking and #alphabet >= 2 then
+      label.assign(hits, alphabet)
+    elseif picking and #alphabet == 1 and hits[1] then
+      hits[1].label = alphabet
+    end
+
+    table.insert(hits, 1, target)
+
+    ui.show(
+      hits,
+      prefix,
+      "Char " .. motion_kind .. text,
+      opts,
+      opts.backdrop and { display } or nil
+    )
+
+    return hits
+  end
+
+  active = true
+  local ok, target = xpcall(function()
+    if not needle then
+      if opts.backdrop then
+        local preview = vim.tbl_extend("force", view, {
+          first = forward and math.max(view.first, view.row) or view.first,
+          last = not forward and math.min(view.last, view.row + 1) or view.last,
+        })
+        local text = view.lines[view.row - view.first + 1]
+
+        if text then
+          if forward then
+            preview.first_col = view.col < #text
+                and view.col + 1 + vim.str_utf_end(text, view.col + 1)
+              or #text
+          else
+            preview.last_col = view.col
+          end
+        end
+
+        ui.show({}, "", "Char " .. motion_kind, opts, { preview })
+      end
+      local key, raw = read_key()
+
+      if not key or not raw or not is_query_key(key, raw) or not valid() then
+        return nil
+      end
+
+      needle = raw
+    end
+
+    local pattern = char.pattern(needle, motion_kind)
+    local function step(back, n, current)
+      local before = api.nvim_win_get_cursor(view.win)
+      local next_target =
+        char.find(view, pattern, scan, forward ~= back, n, wrap, current)
+
+      if next_target then
+        land(next_target)
+      end
+
+      if back and not wrap then
+        local earlier = char.find(view, pattern, scan, false, 1, false, false)
+        wrap = earlier ~= nil
+          and (
+            (
+              earlier.row + 1 < before[1]
+              or (earlier.row + 1 == before[1] and earlier.col < before[2])
+            ) == forward
+          )
+      end
+
+      return next_target
+    end
+
+    local selected = step(
+      repeating and reverse(kind) or false,
+      count or 1,
+      not repeating and motion_kind:lower() == "t"
+    )
+
+    if not selected then
+      return nil
+    end
+    local prefix = ""
+    while picking and valid() do
+      local hits = paint(selected, needle, prefix)
+      if opts.jump.autojump and #hits == 1 then
+        break
+      end
+
+      local key = read_key()
+
+      if not valid() or not key then
+        dismissed = true
+        break
+      end
+
+      if key == "<cr>" then
+        break
+      end
+
+      if key == ";" or key == "," or key:lower() == motion_kind:lower() then
+        selected = step(reverse(key), 1, false) or selected
+        prefix = ""
+      else
+        local chosen, partial = label_match(hits, prefix .. key)
+
+        if chosen then
+          chosen.label = nil
+          land(chosen)
+          selected = chosen
+          break
+        end
+
+        prefix = partial and prefix .. key or ""
+      end
+    end
+
+    if valid() then
+      local landed = api.nvim_win_get_cursor(view.win)
+      last_char = {
+        kind = motion_kind,
+        needle = needle,
+        win = view.win,
+        buf = view.buf,
+        tick = view.tick,
+        row = landed[1],
+        col = landed[2],
+        mode = mode,
+        wrap = wrap,
+      }
+    end
+
+    return selected
+  end, debug.traceback)
+  active = false
+
+  if not ok then
+    char_visible = false
+    ui.clear()
+    error(target, 0)
+  end
+
+  if target and needle and valid() and not dismissed then
+    picking = false
+    char_visible = true
+    paint(target, needle, "")
+  elseif dismissed or not continuing or not repeating then
+    char_visible = false
+    ui.clear()
+  elseif previous and wrap then
+    previous.wrap = true
   end
 
   return target
@@ -428,6 +635,7 @@ function M.treesitter(opts)
     return true
   end
 
+  clear_char()
   active = true
   local ok, accepted, reason = xpcall(function()
     local targets, err = ts.targets(win, opts.max_targets)
@@ -471,7 +679,7 @@ end
 
 function M.cancel()
   if not active then
-    return false
+    return clear_char()
   end
 
   ui.clear()

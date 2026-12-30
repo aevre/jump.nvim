@@ -120,8 +120,8 @@ line, char, treesitter), per-call options. Common options:
     max_query_bytes Query length limit; default 64.
     preview         Highlight the first ranked candidate; default true.
     prompt          Echo the current input to messages; default off.
-    backdrop        Dim text using JumpBackdrop by default, on for Search
-                    and Word. Override the group with highlights.backdrop.
+    backdrop        Dim text using JumpBackdrop by default, on for Search,
+                    Word, and Char. Override the group with highlights.backdrop.
     jump            Jump behavior; see |jump-motion|.
     query           Initial query (starts filtering for Word and Line).
     matcher         rank, max_gap, fuzzy, partial, segmented.
@@ -190,11 +190,16 @@ modes only, for example: >lua
     end
     vim.keymap.set({ 'n', 'x' }, 'S', jump.treesitter_pick)
 <
-Char reads a case-sensitive literal character. Pick a label or press <CR> for
-the nearest candidate. A count selects the Nth without labels. Char uses
-visible, unfolded lines in the current window; set char.multi_line = false
-in setup() to limit it to the current line. ; and , repeat the last successful
-Char lookup in the original and opposite direction respectively.
+Char reads a case-sensitive literal character and jumps immediately. A count
+selects the Nth match without labels. Char searches the entire current buffer;
+set char.multi_line = false to search only the current line.
+Set char.jump_labels = true to label other visible matches
+after the first jump; <CR> accepts the current landing. Counts and macros
+disable labels.
+While the lookup is visible, lowercase or ; continues in the original
+direction and uppercase or , reverses. Char starts without wrapping; a
+reverse action can enable it. Match highlights and backdrop remain visible
+between jumps. <Esc> dismisses them.
 
 treesitter_pick() immediately selects the innermost named node and shows
 inline labels at node boundaries.
@@ -217,7 +222,7 @@ Highlights                                                   *jump-highlights*
     highlights.match       Search
     highlights.label       IncSearch; JumpSearchLabel for Search
     highlights.preview     Visual; IncSearch for Search
-    highlights.backdrop    JumpBackdrop; enabled for Search and Word
+    highlights.backdrop    JumpBackdrop; enabled for Search, Word, and Char
 
 JumpSearchLabel uses bold dark text on a pink background. JumpBackdrop blends
 Comment 25% toward the background. Customize the groups with

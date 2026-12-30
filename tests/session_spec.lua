@@ -146,45 +146,71 @@ vim.cmd.normal({ args = { vim.keycode("<Esc>") }, bang = true })
 check(not run("search", "ab<Tab><Esc>", fuzzy_search), "Tab picker cancels")
 check(run("search", "ab<CR>", fuzzy_search), "Enter still jumps directly")
 
--- Character motion and native repeat behavior.
+-- Char jumps first, then optionally reads a label.
 buffer({ "axaxax" })
-local char_target = run("char", "x<CR>", { kind = "f" })
-check(
-  char_target and char_target.col == 1,
-  "char f should select the first later match"
-)
+local char_target = run("char", "x<CR>", { kind = "f", jump_labels = true })
+check(char_target and char_target.col == 1, "Char confirms the first hit")
+
 buffer({ "axaxax" })
-char_target = run("char", "x", { kind = "f", count = 2 })
+char_target = run("char", "x", { kind = "f", count = 2, jump_labels = true })
+check(char_target and char_target.col == 3, "Char count bypasses labels")
+
+buffer({ "汉x汉x汉" })
+api.nvim_win_set_cursor(0, { 1, 8 })
+char_target =
+  run("char", "xq", { kind = "F", jump_labels = true, labels = "qw" })
+check(char_target and char_target.col == 3, "Char labels select another hit")
+
+buffer({ "axaxax" })
+char_target = run("char", "xf<Esc>", { kind = "f", jump_labels = true })
 check(
   char_target and char_target.col == 3,
-  "char count should select the requested match"
+  "Char can repeat during label picking"
 )
-buffer({ "axaxax" })
-char_target = run("char", "x<CR>", { kind = "t" })
-check(
-  char_target and char_target.col == 0,
-  "char t should land before the match"
-)
-buffer({ "汉x汉x汉" })
-api.nvim_win_set_cursor(0, { 1, 10 })
-char_target = run("char", "xa", { kind = "F" })
-check(
-  char_target and char_target.col == 7,
-  "char F should handle multibyte positions"
-)
-buffer({ "none" })
-check(not run("char", "x", { kind = "f" }), "char miss should not move")
+check(not jump.cancel(), "Escape dismisses labels without undoing the jump")
+
 buffer({ "x at origin", "x x" })
 check(not run("char", "x", { kind = "f", multi_line = false }))
-check(not run("char", "x<Esc>", { kind = "f" }))
-check(run("char", "x<CR>", { kind = "f" }).row == 1)
+check(run("char", "x", { kind = "f" }).row == 1)
 check(run("char", "", { kind = ";" }).col == 2)
 check(run("char", "", { kind = "," }).col == 0)
 check(run("char", "", { kind = "," }).row == 0)
 
 buffer({ "x甲x乙" })
 api.nvim_win_set_cursor(0, { 1, 4 })
-check(run("char", "x<CR>", { kind = "T" }).col == 1)
+check(run("char", "x", { kind = "T" }).col == 1)
+
+buffer({ "axaxaxay" })
+local direct_t = { kind = "t" }
+check(run("char", "x", direct_t).col == 0, "t can stay before an adjacent hit")
+check(run("char", "", direct_t).col == 2, "repeating t skips the previous hit")
+check(run("char", "", direct_t).col == 4, "t can chain")
+check(not run("char", "", direct_t), "Char does not wrap initially")
+check(
+  run("char", "", { kind = "T" }).col == 2,
+  "T reverses the active t lookup"
+)
+check(run("char", "", direct_t).col == 4)
+check(run("char", "", direct_t).col == 0, "reverse lookup enabled wrapping")
+
+api.nvim_win_set_cursor(0, { 1, 1 })
+check(run("char", "y", direct_t).col == 6, "moving away starts a fresh lookup")
+
+-- A composed Han character can match beyond the visible window.
+local lines = { "a中" }
+for i = 2, vim.o.lines * 2 do
+  lines[i] = "blank"
+end
+lines[#lines] = "b中"
+buffer(lines)
+check(run("char", "中", { kind = "f" }).col == 1, "Char accepts Han input")
+local next_han = run("char", "", { kind = "f" })
+check(
+  next_han and next_han.row == #lines - 1 and next_han.col == 1,
+  "Char finds Han characters outside the visible window"
+)
+check(jump.cancel(), "completed Char jump keeps the display active")
+check(not jump.cancel(), "Char display cleanup is idempotent")
 
 local function normal_input(keys)
   api.nvim_feedkeys(vim.keycode(keys), "xt", false)
@@ -192,6 +218,32 @@ end
 vim.keymap.set({ "n", "x" }, "f", function()
   jump.char({ kind = "f" })
 end)
+
+-- Drive wraparound through actual Normal-mode mappings.
+local function check_char_wrap()
+  vim.keymap.set("n", "F", function()
+    jump.char({ kind = "F" })
+  end)
+  buffer({ "axaxax" })
+
+  normal_input("fx")
+  check(api.nvim_win_get_cursor(0)[2] == 1, "mapped f finds the first hit")
+  normal_input("ff")
+  check(api.nvim_win_get_cursor(0)[2] == 5, "mapped f reaches the last hit")
+  normal_input("f")
+  check(api.nvim_win_get_cursor(0)[2] == 5, "mapped f does not wrap initially")
+  normal_input("F")
+  check(api.nvim_win_get_cursor(0)[2] == 3, "mapped F reverses")
+  normal_input("ff")
+  check(api.nvim_win_get_cursor(0)[2] == 1, "mapped f wraps after reversing")
+
+  check(jump.cancel(), "mapped wraparound keeps the Char session visible")
+  vim.keymap.del("n", "F")
+  jump.setup()
+end
+
+check_char_wrap()
+
 buffer({ "axaxax" })
 normal_input("2fx")
 check(api.nvim_win_get_cursor(0)[2] == 3, "mapped count must bypass labels")
@@ -423,7 +475,11 @@ local ok, err = pcall(config.get, "search", invalid_label_style)
 check(not ok and tostring(err):find("invalid label_style", 1, true))
 local mark = api.nvim_buf_set_extmark
 local style, column
+local backdrop_marks
 api.nvim_buf_set_extmark = function(buffer_id, ns, row, col, opts)
+  if backdrop_marks and opts.hl_group == "JumpBackdrop" then
+    backdrop_marks[row] = { col, opts.end_row, opts.end_col }
+  end
   if opts.virt_text then
     style, column = opts.virt_text_pos, col
   end
@@ -434,7 +490,7 @@ end
 ---@param expected 'overlay'|'inline'
 local function check_label_style(mode, options, expected)
   ---@type Jump.Target
-  local target = {
+  local check_target = {
     win = win,
     buf = buf,
     row = 0,
@@ -443,11 +499,11 @@ local function check_label_style(mode, options, expected)
     label = "a",
   }
   if mode == "search" then
-    target.match =
+    check_target.match =
       { col = 0, end_col = 2, kind = "exact", score = 0, scheme = "literal" }
   end
   style, column = nil, nil
-  ui.show({ target }, "", mode, config.get(mode, options))
+  ui.show({ check_target }, "", mode, config.get(mode, options))
   ui.clear()
   check(
     style == expected and column == (mode == "search" and 2 or 0),
@@ -476,9 +532,29 @@ check_line_label(
   "right Line labels use the window edge"
 )
 check_line_label("left", "overlay", "left Line labels use the line start")
+
+-- The directional backdrop is drawn before any character has been entered.
+buffer({ "above", "a汉b", "below" })
+api.nvim_win_set_cursor(0, { 2, 1 })
+backdrop_marks = {}
+check(not run("char", "<Esc>", { kind = "f", backdrop = true }))
+check(vim.deep_equal(backdrop_marks, { [1] = { 4, 2, 0 }, [2] = { 0, 3, 0 } }))
+backdrop_marks = {}
+check(not run("char", "<Esc>", { kind = "F", backdrop = true }))
+check(vim.deep_equal(backdrop_marks, { [0] = { 0, 1, 0 }, [1] = { 0, 1, 1 } }))
+backdrop_marks = {}
+check(
+  not run("char", "<Esc>", { kind = "f", multi_line = false, backdrop = true })
+)
+check(vim.deep_equal(backdrop_marks, { [1] = { 4, 2, 0 } }))
+backdrop_marks = {}
+vim.cmd.redraw({ bang = true })
+check(next(backdrop_marks) == nil, "cancel must clear the Char backdrop")
+backdrop_marks = nil
 api.nvim_buf_set_extmark = mark
 
 -- Gutter labels preserve the user's statuscolumn.
+buffer({ "alpha", "  中文" })
 vim.wo.statuscolumn = "%l|"
 ui.show(
   { { win = win, buf = buf, row = 1, col = 2, type = "line", label = "ab" } },
