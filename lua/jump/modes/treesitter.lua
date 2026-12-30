@@ -76,4 +76,40 @@ function M.select(win, buf, range)
   api.nvim_win_set_cursor(win, { er + 1, ec })
 end
 
+---@param parser vim.treesitter.LanguageTree
+---@param matches Jump.Target[]
+---@return Jump.Target[]
+function M.search_targets(parser, matches)
+  if #matches == 0 then
+    return {}
+  end
+
+  parser:parse(true)
+  local targets, seen = {}, {}
+  for _, target in ipairs(matches) do
+    local match = target.match
+    if match then
+      local range = { target.row, match.col, target.row, match.end_col }
+      local node =
+        parser:named_node_for_range(range, { ignore_injections = false })
+      if node then
+        local sr, sc, er, ec = node:range()
+        local key = table.concat({ sr, sc, er, ec }, ":")
+        if not seen[key] then
+          seen[key] = true
+          targets[#targets + 1] = {
+            win = target.win,
+            buf = target.buf,
+            row = target.row,
+            col = match.col,
+            type = "treesitter",
+            node_range = { sr, sc, er, ec },
+          }
+        end
+      end
+    end
+  end
+  return targets
+end
+
 return M

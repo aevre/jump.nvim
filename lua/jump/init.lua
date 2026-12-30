@@ -82,6 +82,18 @@ function M.treesitter_pick(opts)
   return session.treesitter(config.get("treesitter", opts))
 end
 
+---Search visible text and select the smallest named node containing a match.
+---@param opts? Jump.Options Search options; scope is always the current window.
+---@return Jump.Target?, string?
+function M.treesitter_search(opts)
+  return session.treesitter_search(
+    config.get(
+      "search",
+      vim.tbl_extend("force", opts or {}, { scope = "window" })
+    )
+  )
+end
+
 function M.cancel()
   return session.cancel()
 end

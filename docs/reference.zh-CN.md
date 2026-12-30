@@ -113,6 +113,8 @@ Char 区分大小写，不使用拼音。
 
 `treesitter()` 不显示标签，直接选择或扩大选区。两者都需要当前缓冲区已有解析器。
 
+`treesitter_search()` 复用 `search` 配置和输入方案，只查当前窗口的可见文本。按 `<Tab>` 冻结查询，为覆盖完整命中的最小命名节点分配标签；同一节点只标一次。`<CR>` 选择首个节点，`<Esc>` 保留光标和选区。成功返回目标，否则返回 `nil`，缺少解析器时同时返回原因。
+
 Char 和 Tree-sitter 用于普通和 Visual 模式，不是操作符等待模式的动作。映射到 `n` 和 `x` 即可保留原生 `df`、`ct` 和点号重复。
 
 ## API
@@ -125,6 +127,7 @@ Char 和 Tree-sitter 用于普通和 Visual 模式，不是操作符等待模式
 | `search(opts?)`、`word(opts?)`、`line(opts?)`、`jump({ mode = ..., ... })` | 成功时返回 `Jump.Target`；取消或无目标时返回 `nil`，已有活动会话时还会返回原因。`mode` 为 `search`、`word` 或 `line`。           |
 | `char({ kind = key, ... })`                                                | 返回目标或 `nil`；不支持的编辑器模式或已有活动会话时，还会返回原因。`kind` 为 `f`、`F`、`t`、`T`、`;` 或 `,`。                   |
 | `treesitter()`、`treesitter_pick(opts?)`                                   | 成功返回 `true`，否则返回 `false`，并在有原因时一并返回。                                                                        |
+| `treesitter_search(opts?)` | 搜索当前窗口的可见文本并选择语法节点。 |
 | `cancel()`                                                                 | 返回是否向活动会话发出了取消请求。                                                                                               |
 | `register_input(name, provider)`                                           | 注册一个唯一名称。`codes(char, codepoint)` 返回非空编码字符串的列表（或 `{}` 表示仅字面匹配）；可选的 `query(text)` 规范化查询。 |
 | `register_double_pinyin(name, scheme)`                                     | 注册声母、韵母和零声母映射，见[示例](#示例)。                                                                                    |

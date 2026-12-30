@@ -82,15 +82,16 @@ Map Char and Tree-sitter in Normal and Visual modes (`n` and `x`), not operator-
 
 ## 📡 API
 
-| Function                                                                 | Purpose                                               |
-| ------------------------------------------------------------------------ | ----------------------------------------------------- |
-| `setup(opts?)`                                                           | Set global and per-mode options.                      |
-| `search(opts?)`, `word(opts?)`, `line(opts?)`                            | Start a jump session.                                 |
-| `jump({ mode = ..., ... })`                                              | Dispatch to Search, Word, or Line.                    |
-| `char({ kind = key, ... })`                                              | Find or repeat a literal character motion.            |
-| `treesitter()`, `treesitter_pick(opts?)`                                 | Select or expand a syntax node, with optional labels. |
-| `cancel()`                                                               | Cancel the active jump session.                       |
-| `register_input(name, provider)`, `register_double_pinyin(name, scheme)` | Register input schemes.                               |
+| Function                                                                 | Purpose                                                             |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `setup(opts?)`                                                           | Set global and per-mode options.                                    |
+| `search(opts?)`, `word(opts?)`, `line(opts?)`                            | Start a jump session.                                               |
+| `jump({ mode = ..., ... })`                                              | Dispatch to Search, Word, or Line.                                  |
+| `char({ kind = key, ... })`                                              | Find or repeat a literal character motion.                          |
+| `treesitter()`, `treesitter_pick(opts?)`                                 | Select or expand a syntax node, with optional labels.               |
+| `treesitter_search(opts?)`                                               | Search visible text in the current window and select a syntax node. |
+| `cancel()`                                                               | Cancel the active jump session.                                     |
+| `register_input(name, provider)`, `register_double_pinyin(name, scheme)` | Register input schemes.                                             |
 
 See the [API reference](docs/reference.md#api) for return values and extension contracts.
 

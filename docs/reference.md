@@ -113,6 +113,8 @@ Char matching is literal and case-sensitive.
 
 `treesitter()` selects or expands directly without labels. Both functions require a parser for the current buffer.
 
+`treesitter_search()` uses the `search` configuration and input schemes, limited to visible text in the current window. `<Tab>` freezes the query and labels the smallest named nodes covering the full matches, once per node. `<CR>` selects the first node; `<Esc>` preserves the cursor and selection. Returns the selected target or `nil`, with a reason if the parser is missing.
+
 Char and Tree-sitter are Normal/Visual APIs, not operator-pending motions. Bind them in `n` and `x` to leave native operators such as `df`, `ct`, and dot repeat intact.
 
 ## API
@@ -125,6 +127,7 @@ All functions below are exported by `require('jump')`.
 | `search(opts?)`, `word(opts?)`, `line(opts?)`, `jump({ mode = ..., ... })` | Return a `Jump.Target` on success or `nil` on cancellation or no target. A busy session also returns a reason. `mode` is `search`, `word`, or `line`.     |
 | `char({ kind = key, ... })`                                                | Return a target or `nil`, with a reason for unsupported mode or an active session. `kind` is `f`, `F`, `t`, `T`, `;`, or `,`.                             |
 | `treesitter()`, `treesitter_pick(opts?)`                                   | Return `true` on success; otherwise `false`, with a reason when available.                                                                                |
+| `treesitter_search(opts?)` | Search visible text in the current window and select a syntax node. |
 | `cancel()`                                                                 | Return whether cancellation was requested for an active session.                                                                                          |
 | `register_input(name, provider)`                                           | Register a unique name. `codes(char, codepoint)` returns nonempty encoding strings (or `{}` for literal only); optional `query(text)` normalizes queries. |
 | `register_double_pinyin(name, scheme)`                                     | Register initial, final, and zero-initial maps. See [Examples](#examples).                                                                                |

@@ -89,6 +89,7 @@ Char 和 Tree-sitter 可映射到普通与 Visual 模式（`n` 和 `x`），不�
 | `jump({ mode = ..., ... })`                                              | 按模式调用 Search、Word 或 Line。            |
 | `char({ kind = key, ... })`                                              | 查找字面字符或重复上次字符查找。             |
 | `treesitter()`、`treesitter_pick(opts?)`                                 | 直接选择或扩大语法选区，也可以通过标签选择。 |
+| `treesitter_search(opts?)`                                               | 搜索当前窗口的可见文本并选择语法节点。       |
 | `cancel()`                                                               | 取消活动的跳转会话。                         |
 | `register_input(name, provider)`、`register_double_pinyin(name, scheme)` | 注册输入方案。                               |
 

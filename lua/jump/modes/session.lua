@@ -108,21 +108,23 @@ local function choose(targets, opts, status, allow_back, backdrop, accept_first)
   end
 end
 
-local function query_loop(mode, opts)
+---@param resolve? fun(targets: Jump.Target[]): Jump.Target[]
+local function query_loop(mode, opts, resolve)
   local query = opts.query or ""
   local targets, views, count = candidates(mode, opts, query)
   local search = mode == "search"
   local previous, labeled = {}, nil
-  local status = search and "Search"
+  local status = resolve and "Tree-sitter Search"
+    or search and "Search"
     or mode == "word" and "Word filter"
     or "Line filter"
 
   while true do
-    if search and query ~= "" and count == 0 then
+    if search and not resolve and query ~= "" and count == 0 then
       return nil
     end
 
-    if query ~= "" and opts.jump.autojump and count == 1 then
+    if not resolve and query ~= "" and opts.jump.autojump and count == 1 then
       return targets[1], query
     end
 
@@ -130,7 +132,7 @@ local function query_loop(mode, opts)
 
     if not search then
       label.assign(targets, opts.labels)
-    elseif targets ~= labeled and #targets > 0 then
+    elseif not resolve and targets ~= labeled and #targets > 0 then
       previous = search_labels(targets, views, opts, query, previous)
       labeled = targets
     end
@@ -149,11 +151,18 @@ local function query_loop(mode, opts)
       local cols = vim.str_utf_pos(query)
       next_query = query:sub(1, (cols[#cols] or 1) - 1)
     elseif key == "<cr>" and search then
-      return targets[1], query
+      if not resolve then
+        return targets[1], query
+      end
+      local nodes = resolve(targets)
+      if nodes[1] then
+        return nodes[1], query
+      end
     elseif (key == "<tab>" and search) or (key == "<cr>" and not search) then
-      if #targets > 0 then
-        local pick = search and vim.deepcopy(targets) or targets
-
+      local pick = resolve and resolve(targets)
+        or search and vim.deepcopy(targets)
+        or targets
+      if #pick > 0 then
         if search then
           label.assign(pick, opts.labels)
         end
@@ -164,7 +173,7 @@ local function query_loop(mode, opts)
         end
       end
     elseif raw and is_query_key(key, raw) then
-      local target = search and label_match(targets, key)
+      local target = search and not resolve and label_match(targets, key)
 
       if target then
         return target, query
@@ -181,6 +190,7 @@ local function query_loop(mode, opts)
 
       if
         search
+        and not resolve
         and opts.on_no_match == "jump"
         and query ~= ""
         and #next_query > #query
@@ -675,6 +685,59 @@ function M.treesitter(opts)
   end
 
   return accepted, reason
+end
+
+---@param opts Jump.ResolvedConfig
+---@return Jump.Target?, string?
+function M.treesitter_search(opts)
+  if active then
+    return nil, "jump.nvim: a session is already active"
+  end
+
+  local api = vim.api
+  local mode = vim.fn.mode(true)
+
+  if mode ~= "n" and mode ~= "v" and mode ~= "V" and mode ~= "\22" then
+    return nil,
+      "jump.nvim: Tree-sitter selection requires Normal or Visual mode"
+  end
+
+  local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
+  local parser, err = vim.treesitter.get_parser(buf)
+
+  if not parser then
+    return nil, err or "jump.nvim: no Tree-sitter parser for current buffer"
+  end
+
+  local tick = api.nvim_buf_get_changedtick(buf)
+  local function valid()
+    return api.nvim_get_current_win() == win
+      and api.nvim_get_current_buf() == buf
+      and api.nvim_buf_get_changedtick(buf) == tick
+      and vim.fn.mode(true) == mode
+  end
+
+  local ts = require("jump.modes.treesitter")
+  clear_char()
+  active = true
+
+  local ok, result = xpcall(function()
+    return query_loop("search", opts, function(targets)
+      return valid() and ts.search_targets(parser, targets) or {}
+    end)
+  end, debug.traceback)
+
+  active = false
+  ui.clear()
+
+  if not ok then
+    return nil, tostring(result)
+  end
+
+  if result and result.node_range and valid() then
+    ts.select(win, buf, result.node_range)
+    return result
+  end
 end
 
 function M.cancel()

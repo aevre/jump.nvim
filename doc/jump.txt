@@ -174,6 +174,7 @@ Lua API                                                             *jump-api*
     char({ kind = key })      Char motion or repeat. See |jump-char|.
     treesitter()              Select a syntax node or expand the selection.
     treesitter_pick(opts?)    Pick a named node or ancestor by label.
+    treesitter_search(opts?)  Search visible text and select a syntax node.
 
 Jump calls return the selected target (0-based row and byte column), or nil
 when no jump occurs. A busy session also returns a reason as the second value.
@@ -200,6 +201,11 @@ While the lookup is visible, lowercase or ; continues in the original
 direction and uppercase or , reverses. Char starts without wrapping; a
 reverse action can enable it. Match highlights and backdrop remain visible
 between jumps. <Esc> dismisses them.
+
+treesitter_search() uses Search input schemes in the current window. <Tab>
+freezes the query and labels the smallest named node covering each match,
+once per node. <CR> selects the first node; <Esc> preserves the cursor and
+selection. A parser for the current buffer is required.
 
 treesitter_pick() immediately selects the innermost named node and shows
 inline labels at node boundaries.

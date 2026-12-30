@@ -278,10 +278,90 @@ check(
   not jump.treesitter_pick(),
   "picker must not wait for input without a parser"
 )
+check(
+  not jump.treesitter_search(),
+  "syntax search must not wait without a parser"
+)
 check(vim.fn.mode() == "n")
 vim.bo.filetype = "lua"
 local parser_ok, parser = pcall(vim.treesitter.get_parser, 0)
 if parser_ok and parser then
+  buffer({ 'local s = "中文中文"' })
+  local ts = require("jump.modes.treesitter")
+  local nodes = ts.search_targets(parser, {
+    {
+      win = api.nvim_get_current_win(),
+      buf = api.nvim_get_current_buf(),
+      row = 0,
+      col = 11,
+      type = "search",
+      match = {
+        col = 11,
+        end_col = 17,
+        kind = "exact",
+        score = 0,
+        scheme = "literal",
+      },
+    },
+    {
+      win = api.nvim_get_current_win(),
+      buf = api.nvim_get_current_buf(),
+      row = 0,
+      col = 17,
+      type = "search",
+      match = {
+        col = 17,
+        end_col = 23,
+        kind = "exact",
+        score = 0,
+        scheme = "literal",
+      },
+    },
+  })
+  check(#nodes == 1, "two matches in one node share one label")
+
+  check(
+    run(
+      "treesitter_search",
+      "zhongwen<Tab>a",
+      { input = { default = "pinyin" } }
+    ),
+    "pinyin selects a syntax node"
+  )
+  local text = vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."))
+  check(text[1] == "中文中文", "the full named node is selected")
+  local anchor, cursor = vim.fn.getpos("v"), api.nvim_win_get_cursor(0)
+
+  check(
+    not run(
+      "treesitter_search",
+      "中文<Tab><Esc>",
+      { input = { default = "english" } }
+    )
+  )
+  check(
+    vim.fn.mode() == "v"
+      and vim.deep_equal(anchor, vim.fn.getpos("v"))
+      and vim.deep_equal(cursor, api.nvim_win_get_cursor(0)),
+    "cancel preserves the Visual selection"
+  )
+  normal_input("<Esc>")
+
+  buffer({ "local value = foo(123)" })
+  check(
+    run(
+      "treesitter_search",
+      "<CR>",
+      { query = "foo(123)", input = { default = "english" } }
+    )
+  )
+  text = vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."))
+  check(
+    text[1] == "foo(123)",
+    "Enter selects the node covering the entire match"
+  )
+  normal_input("<Esc>")
+
   api.nvim_win_set_cursor(0, { 1, 18 })
   check(jump.treesitter())
   local first = vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."))
