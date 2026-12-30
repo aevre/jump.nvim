@@ -198,8 +198,8 @@ Set char.jump_labels = true to label other visible matches
 after the first jump; <CR> accepts the current landing. Counts and macros
 disable labels.
 While the lookup is visible, lowercase or ; continues in the original
-direction and uppercase or , reverses. Char starts without wrapping; a
-reverse action can enable it. Match highlights and backdrop remain visible
+direction and uppercase or , reverses. The first lookup does not wrap;
+repeats wrap at either end. Match highlights and backdrop remain visible
 between jumps. <Esc> dismisses them.
 
 treesitter_search() uses Search input schemes in the current window. <Tab>

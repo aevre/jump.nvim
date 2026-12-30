@@ -99,7 +99,7 @@ Char matching is literal and case-sensitive.
 - `t` / `T`: Stop just before the forward match or just after the backward match.
 - `char.jump_labels = true`: Jump first, then label other visible matches. `<CR>` accepts the current landing. Counts and macro recording or playback disable labels.
 - While the lookup is visible, the lowercase key in the same motion family or `;` continues in the original direction; uppercase or `,` reverses. For example, after `Fx`, `f` continues backward and `F` moves forward.
-- Char starts without wrapping. A reverse action can enable wrapping when the match checked by that action crosses the position before the action.
+- The first lookup does not wrap. Repeats wrap at either end without requiring a reversal.
 - Visible matches and the backdrop stay highlighted after the jump. `<Esc>` dismisses them and keeps the current landing.
 
 #### Tree-sitter

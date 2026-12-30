@@ -75,7 +75,7 @@ Press `<Esc>` to cancel. Search does not take over `/` or `?`.
 - **Search with too few labels:** Press `<Tab>` to freeze the query and label all shown matches. Press `<BS>` before typing a label to resume the query.
 - **Word targets:** Word follows the buffer's `iskeyword`; use `word = { pairs = { '()', '""' } }` to add empty pairs, and `position = 'end'` to land on their last character.
 - **Word and Line filters:** Pass `filter = true` or a nonempty `query`. Press `<CR>` to accept the filter before choosing a label.
-- **Char labels and repeat:** Char searches the current buffer and jumps as soon as you type a character. Set `char.jump_labels = true` to show labels for visible matches after the first jump. During a lookup, lowercase continues in the original direction and uppercase reverses. Set `multi_line = false` to search only the current line.
+- **Char labels and repeat:** Char searches the current buffer and jumps as soon as you type a character. Set `char.jump_labels = true` to show labels for visible matches after the first jump. During a lookup, lowercase continues in the original direction and uppercase reverses. Repeats wrap at either end. Set `multi_line = false` to search only the current line.
 - **Tree-sitter labels:** Labels appear inline at node boundaries. Expanding and shrinking wrap at either end. Press `<Esc>` to restore the original cursor position or Visual selection.
 
 Map Char and Tree-sitter in Normal and Visual modes (`n` and `x`), not operator-pending mode.

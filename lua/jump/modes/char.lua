@@ -10,7 +10,8 @@ function M.pattern(needle, kind)
   if kind == "t" then
     return "\\m.\\ze" .. literal
   elseif kind == "T" then
-    return literal .. "\\zs\\m."
+    -- Match from the landing column so backward search visits adjacent hits.
+    return "\\m\\%(" .. literal .. "\\m\\)\\@<=."
   end
 
   return literal
@@ -39,8 +40,26 @@ function M.find(view, pattern, opts, forward, count, wrap, current)
     return nil
   end
 
-  local saved = vim.fn.winsaveview()
   local direction = forward and "" or "b"
+  if count == 1 and not wrap then
+    local row, col = unpack(
+      vim.fn.searchpos(
+        pattern,
+        direction .. "nW" .. (current and "c" or ""),
+        forward and last or first
+      )
+    )
+
+    if row < first or row > last then
+      return nil
+    end
+
+    local text = api.nvim_buf_get_lines(view.buf, row - 1, row, false)[1]
+
+    return M.target(view, text, row - 1, col - 1)
+  end
+
+  local saved = vim.fn.winsaveview()
   local row, col = 0, 0
 
   local ok, err = pcall(function()

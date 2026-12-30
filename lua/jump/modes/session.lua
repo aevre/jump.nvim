@@ -249,7 +249,7 @@ function M.run(mode, opts)
   end
 end
 
----@type { kind: Jump.CharKind, needle: string, win: integer, buf: integer, tick: integer, row: integer, col: integer, mode: string, wrap: boolean }?
+---@type { kind: Jump.CharKind, needle: string, win: integer, buf: integer, tick: integer, row: integer, col: integer, mode: string }?
 local last_char
 
 local function at_char_landing()
@@ -277,7 +277,7 @@ local char_group =
 vim.api.nvim_create_autocmd({ "CursorMoved", "ModeChanged", "TextChanged" }, {
   group = char_group,
   callback = function()
-    if char_visible and not at_char_landing() then
+    if not active and char_visible and not at_char_landing() then
       clear_char()
     end
   end,
@@ -354,7 +354,6 @@ function M.char(kind, opts)
   local motion_kind = repeating and previous and previous.kind or kind
   ---@cast motion_kind Jump.CharKind
   local needle = repeating and previous and previous.needle or nil
-  local wrap = repeating and continuing and previous ~= nil and previous.wrap
   local dismissed = false
   local forward = motion_kind == "f" or motion_kind == "t"
   local alphabet = opts.labels:gsub(
@@ -397,6 +396,26 @@ function M.char(kind, opts)
     local display = collect.views(scan)[1]
     local hits =
       char.visible(display, text, motion_kind, target, opts.max_targets)
+    local pattern = char.pattern(text, motion_kind)
+    local function visible_hit(candidate)
+      if candidate then
+        for i, hit in ipairs(hits) do
+          if hit.row == candidate.row and hit.col == candidate.col then
+            return i
+          end
+        end
+      end
+    end
+
+    local preview = visible_hit(
+      char.find(view, pattern, scan, forward, 1, true, false)
+    ) or visible_hit(
+      char.find(view, pattern, scan, not forward, 1, true, false)
+    )
+
+    if preview then
+      table.insert(hits, 1, table.remove(hits, preview))
+    end
 
     if picking and #alphabet >= 2 then
       label.assign(hits, alphabet)
@@ -404,13 +423,20 @@ function M.char(kind, opts)
       hits[1].label = alphabet
     end
 
-    table.insert(hits, 1, target)
+    hits[#hits + 1] = target
+    local display_opts = vim.tbl_extend("force", opts, {
+      preview = opts.preview and preview ~= nil,
+      highlights = vim.tbl_extend("force", opts.highlights, {
+        selected = motion_kind:lower() == "f" and opts.highlights.label
+          or opts.highlights.match,
+      }),
+    })
 
     ui.show(
       hits,
       prefix,
       "Char " .. motion_kind .. text,
-      opts,
+      display_opts,
       opts.backdrop and { display } or nil
     )
 
@@ -449,24 +475,12 @@ function M.char(kind, opts)
     end
 
     local pattern = char.pattern(needle, motion_kind)
-    local function step(back, n, current)
-      local before = api.nvim_win_get_cursor(view.win)
+    local function step(back, n, wrap, current)
       local next_target =
         char.find(view, pattern, scan, forward ~= back, n, wrap, current)
 
       if next_target then
         land(next_target)
-      end
-
-      if back and not wrap then
-        local earlier = char.find(view, pattern, scan, false, 1, false, false)
-        wrap = earlier ~= nil
-          and (
-            (
-              earlier.row + 1 < before[1]
-              or (earlier.row + 1 == before[1] and earlier.col < before[2])
-            ) == forward
-          )
       end
 
       return next_target
@@ -475,6 +489,7 @@ function M.char(kind, opts)
     local selected = step(
       repeating and reverse(kind) or false,
       count or 1,
+      not not repeating,
       not repeating and motion_kind:lower() == "t"
     )
 
@@ -500,7 +515,7 @@ function M.char(kind, opts)
       end
 
       if key == ";" or key == "," or key:lower() == motion_kind:lower() then
-        selected = step(reverse(key), 1, false) or selected
+        selected = step(reverse(key), 1, true, false) or selected
         prefix = ""
       else
         local chosen, partial = label_match(hits, prefix .. key)
@@ -527,15 +542,13 @@ function M.char(kind, opts)
         row = landed[1],
         col = landed[2],
         mode = mode,
-        wrap = wrap,
       }
     end
 
     return selected
   end, debug.traceback)
-  active = false
-
   if not ok then
+    active = false
     char_visible = false
     ui.clear()
     error(target, 0)
@@ -548,10 +561,9 @@ function M.char(kind, opts)
   elseif dismissed or not continuing or not repeating then
     char_visible = false
     ui.clear()
-  elseif previous and wrap then
-    previous.wrap = true
   end
 
+  active = false
   return target
 end
 

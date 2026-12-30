@@ -185,13 +185,12 @@ local direct_t = { kind = "t" }
 check(run("char", "x", direct_t).col == 0, "t can stay before an adjacent hit")
 check(run("char", "", direct_t).col == 2, "repeating t skips the previous hit")
 check(run("char", "", direct_t).col == 4, "t can chain")
-check(not run("char", "", direct_t), "Char does not wrap initially")
+check(run("char", "", direct_t).col == 0, "t wraps without reversing")
 check(
-  run("char", "", { kind = "T" }).col == 2,
+  run("char", "", { kind = "T" }).col == 4,
   "T reverses the active t lookup"
 )
-check(run("char", "", direct_t).col == 4)
-check(run("char", "", direct_t).col == 0, "reverse lookup enabled wrapping")
+check(run("char", "", direct_t).col == 0, "t wraps after reversing")
 
 api.nvim_win_set_cursor(0, { 1, 1 })
 check(run("char", "y", direct_t).col == 6, "moving away starts a fresh lookup")
@@ -231,10 +230,10 @@ local function check_char_wrap()
   normal_input("ff")
   check(api.nvim_win_get_cursor(0)[2] == 5, "mapped f reaches the last hit")
   normal_input("f")
-  check(api.nvim_win_get_cursor(0)[2] == 5, "mapped f does not wrap initially")
+  check(api.nvim_win_get_cursor(0)[2] == 1, "mapped f wraps without reversing")
   normal_input("F")
-  check(api.nvim_win_get_cursor(0)[2] == 3, "mapped F reverses")
-  normal_input("ff")
+  check(api.nvim_win_get_cursor(0)[2] == 5, "mapped F reverses and wraps")
+  normal_input("f")
   check(api.nvim_win_get_cursor(0)[2] == 1, "mapped f wraps after reversing")
 
   check(jump.cancel(), "mapped wraparound keeps the Char session visible")
@@ -243,6 +242,30 @@ local function check_char_wrap()
 end
 
 check_char_wrap()
+
+vim.keymap.set("n", "T", function()
+  jump.char({ kind = "T" })
+end)
+buffer({ "axxxa" })
+api.nvim_win_set_cursor(0, { 1, 4 })
+
+normal_input("Tx")
+check(api.nvim_win_get_cursor(0)[2] == 4, "T accepts an adjacent first hit")
+vim.keymap.set("n", "t", function()
+  jump.char({ kind = "t" })
+end)
+normal_input("t")
+check(
+  api.nvim_win_get_cursor(0)[2] == 3,
+  "T repeat visits the middle adjacent hit"
+)
+normal_input("t")
+check(
+  api.nvim_win_get_cursor(0)[2] == 2,
+  "T repeat reaches the last adjacent hit"
+)
+vim.keymap.del("n", "t")
+vim.keymap.del("n", "T")
 
 buffer({ "axaxax" })
 normal_input("2fx")
